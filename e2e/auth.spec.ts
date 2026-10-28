@@ -64,7 +64,11 @@ for (const user of [studentUser, teacherUser, adminUser]) {
     await page.reload();
     await expect(page).toHaveURL(new RegExp(`${destination}$`));
     await expect(page.getByRole("heading", { name: /Dashboard|Siswa Sintetis/ }).first()).toBeVisible();
-    expect(await page.evaluate(() => localStorage.getItem("absensi-cn-auth"))).toBeNull();
+    const storedSession = await page.evaluate(() => {
+      const raw = localStorage.getItem("absensi-cn-auth");
+      return raw ? JSON.parse(raw) as { accessToken?: string } : null;
+    });
+    expect(storedSession?.accessToken).toBe(`synthetic-${user.role}-token`);
   });
 }
 

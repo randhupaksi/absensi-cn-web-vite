@@ -16,6 +16,7 @@
 - For focused changes, run relevant checks. Before a frontend release use
   `npm run typecheck`, `npm run lint`, `npm test`, and `npm run build`; run
   `npm run test:e2e` for affected critical browser flows. Report checks actually
-  run; do not imply these run automatically (there is no repo CI workflow).
+  run. The repository CI workflow runs the quality checks and browser E2E suite
+  on pull requests and pushes to `main`.
 - Never add real student data, tokens, credentials, photos, or production dumps
   to source, tests, logs, or documentation.

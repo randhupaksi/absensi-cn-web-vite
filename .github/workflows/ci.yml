@@ -1,0 +1,129 @@
+name: CI and release artifacts
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: absensi-cn-web-vite-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Lint, test, build, and browser checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+        timeout-minutes: 10
+
+      - name: Lint
+        run: npm run lint
+        timeout-minutes: 5
+
+      - name: Type-check application
+        run: npm run typecheck
+        timeout-minutes: 5
+
+      - name: Run unit and component tests
+        run: npm test
+        timeout-minutes: 10
+
+      - name: Build production SPA
+        env:
+          VITE_API_BASE_URL: /api/v1
+        run: npm run build
+        timeout-minutes: 10
+
+      - name: Type-check browser tests
+        run: npm run test:e2e:typecheck
+        timeout-minutes: 5
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+        timeout-minutes: 20
+
+      - name: Run browser E2E tests
+        id: browser-tests
+        env:
+          CI: true
+        run: npm run test:e2e
+        timeout-minutes: 25
+
+      - name: Upload browser failure diagnostics
+        if: ${{ failure() && steps.browser-tests.outcome == 'failure' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-failure-${{ github.run_id }}-${{ github.run_attempt }}
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  release:
+    name: Publish static web release artifact
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+
+    steps:
+      - name: Check out tagged source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+        timeout-minutes: 10
+
+      - name: Build same-origin production bundle
+        env:
+          VITE_API_BASE_URL: /api/v1
+        run: |
+          npm run build
+          tar -czf absensi-cn-web-vite-dist.tar.gz -C dist .
+          sha256sum absensi-cn-web-vite-dist.tar.gz > SHA256SUMS
+        timeout-minutes: 10
+
+      - name: Publish GitHub release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" \
+              absensi-cn-web-vite-dist.tar.gz SHA256SUMS --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" \
+              absensi-cn-web-vite-dist.tar.gz SHA256SUMS \
+              --verify-tag --generate-notes --title "$GITHUB_REF_NAME"
+          fi

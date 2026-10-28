@@ -2,11 +2,13 @@
 
 ## Current delivery model
 
-This repository builds a static SPA. The current workflow is manual: build on
-the development laptop, upload the generated `dist/` files through aaPanel (or
-the selected static host), then verify the website. There is no configured
-GitHub Actions deployment or automatic production deploy in this repository.
-Do not infer production readiness or deploy merely from a successful build.
+This repository builds a static SPA. GitHub Actions runs lint, type checks,
+unit/component tests, the production build, and browser E2E checks for pull
+requests and pushes to `main`. Pushing a `v*` tag after those checks pass
+publishes a same-origin static bundle and SHA-256 checksum to a GitHub Release.
+Production upload through aaPanel or another static host remains manual; the
+workflow does not connect to a production server. Do not infer production
+readiness from a successful build alone.
 
 ## Build
 
@@ -100,8 +102,10 @@ The `^~ /api/` block does not match the exact `/api` path.
 ## Manual release and rollback
 
 1. Record the source commit and confirm the release diff and checks.
-2. Build with the intended production API URL; retain a copy of the exact
-   artifact and record its checksum.
+2. Download `absensi-cn-web-vite-dist.tar.gz` and `SHA256SUMS` from the tagged
+   GitHub Release, then verify the checksum. The artifact uses `/api/v1` for a
+   same-origin API. For another deployment shape, rebuild with its intended API
+   URL and retain the exact artifact and checksum.
 3. Preserve the current document root or release directory for rollback.
 4. Upload/extract the new `dist/` contents to the configured web root. Ensure
    stale hashed assets are handled consistently with the cache policy.

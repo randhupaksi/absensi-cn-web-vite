@@ -49,9 +49,9 @@ npm run build
 
 Run `npm run test:e2e` for changes affecting critical browser flows, routing,
 responsive behavior, or client/server interaction. Review snapshots and test
-artifacts before treating a browser test as meaningful. There is currently no
-repository CI workflow; these commands run only when invoked locally unless a
-separate CI system is configured.
+artifacts before treating a browser test as meaningful. GitHub Actions runs the
+lint, type-check, unit/component, build, and browser E2E checks for pull requests
+and pushes to `main`; run the commands above locally for immediate feedback.
 
 The E2E harness uses synthetic API fixtures, blocks external network access, and
 does not start the Go API or a database. It is a frontend contract/regression

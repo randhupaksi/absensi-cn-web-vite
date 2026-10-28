@@ -53,18 +53,19 @@ export function SystemStatusAlert() {
         title: "Koneksi internet terputus",
         message: "Sambungkan kembali perangkat ke internet untuk melanjutkan.",
       };
-  const isServerIssue =
+  const isMaintenance =
     isOnline &&
+    activeIssue?.kind === "maintenance" &&
     activeIssue?.isServerOutage === true;
 
   useEffect(() => {
-    if (!isServerIssue) return;
+    if (!isMaintenance) return;
     setRemainingSeconds(20);
     const timer = window.setInterval(() => {
       setRemainingSeconds((current) => Math.max(0, current - 1));
     }, 1_000);
     return () => window.clearInterval(timer);
-  }, [isServerIssue, activeIssue?.kind]);
+  }, [isMaintenance, activeIssue?.kind]);
 
   if (!activeIssue) return null;
 
@@ -104,7 +105,7 @@ export function SystemStatusAlert() {
 
   return (
     <>
-      <Dialog open={isServerIssue} onOpenChange={() => undefined}>
+      <Dialog open={isMaintenance} onOpenChange={() => undefined}>
         <DialogContent
           showCloseButton={false}
           className="max-w-md rounded-[24px] border border-amber-200 bg-white p-6 shadow-[0_24px_70px_rgba(15,23,42,0.2)] dark:border-amber-800/70 dark:bg-slate-900"
@@ -136,7 +137,7 @@ export function SystemStatusAlert() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      {isServerIssue ? null : <section
+      {isMaintenance ? null : <section
       role="alert"
       aria-live="assertive"
       className={`fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-[120] mx-auto flex max-w-xl items-start gap-3 rounded-[var(--radius-xl)] border p-4 shadow-[0_18px_50px_rgba(15,23,42,0.22)] backdrop-blur-md ${tone.container}`}

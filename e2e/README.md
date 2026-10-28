@@ -69,16 +69,18 @@ Every endpoint in the table uses the `/api/v1` prefix, except `/uploads/*`.
 - PDF/XLSX format variations, real-time notifications/conversation pagination, and every period/filter combination are not fully covered. Test count does not imply 100% coverage.
 - Application failures must remain visible in the results. Do not use `force`, `test.fail`, `skip`, or change assertions to match a bug just to make the suite green. Record confirmed findings and validation results after a complete run.
 
-## Browser E2E findings
+## Findings from the October 15, 2026 run
 
 1. **The password visibility button cannot be clicked.** Playwright locates the button, but the `#password` input intercepts pointer events. The test uses a normal user click and checks the input type; it does not use `force` or modify application CSS.
 2. **Generic 503 responses do not show the expected service outage feedback.** A login response with status 503 and code `SERVER_UNAVAILABLE` does not display the expected localized service-outage message. The test does not treat a general outage as maintenance. This affects both student and staff portals.
 3. **The offline warning fails on first load.** After the profile loads, `context.setOffline(true)` triggers a lazy import of `SystemStatusAlert`. The browser audit records the alert chunk and its dependencies failing with `net::ERR_INTERNET_DISCONNECTED`, so the alert does not appear. The test uses a fresh context and blocks the service worker as part of suite isolation.
 4. **Six persistence assertions in `auth.spec.ts` no longer match the application contract.** The source intentionally stores the session in `localStorage` with `sessionStorage` as a fallback, while these assertions still expect `localStorage` to be empty after login. This is a test specification failure, not evidence that login persistence is broken. Update the assertions separately to verify session reload according to the current contract.
 
-The first three findings were reproduced against the local build; application fixes are outside this documentation update. Screenshots, DOM context, and `mock-network-audit` are available in the test report. A Google Fonts request attempted by the page was blocked by the harness; no external font was downloaded.
+All four findings were resolved on October 28, 2026: the password control now layers above its input, generic gateway failures use the unavailable alert instead of the maintenance dialog, the offline alert code is available without a post-disconnect chunk request, and login persistence assertions verify the stored `accessToken`. The complete rerun is recorded below.
 
-## Change inventory
+The original screenshots, DOM context, and `mock-network-audit` remain in the local test report when available. A Google Fonts request attempted by the page was blocked by the harness; no external font was downloaded.
+
+## Original browser suite inventory — October 15, 2026
 
 - New suites: `auth.spec.ts`, `public-and-access.spec.ts`, `student.spec.ts`, `staff.spec.ts`, `support.spec.ts`, `admin.spec.ts`.
 - New harness/data: `fixture.ts`, `fixtures.ts`, `global-setup.ts`, `vite.config.ts`, `tsconfig.json`; documentation: this `README.md`.
@@ -87,11 +89,11 @@ The first three findings were reproduced against the local build; application fi
 - `../package.json`: `test:e2e` and `test:e2e:typecheck` scripts; no dependency or lockfile changes.
 - `../.gitignore`: ignores `.e2e-dist`.
 
-Application source, backend, database, migrations, and deployment configuration were not changed. No commit or push was made. The pre-existing backend change in `internal/modules/support/live.go` was left intact.
+This inventory describes the initial browser-suite contribution. The CI/release workflow and frontend fixes were added separately on October 28, 2026; no backend, database, or migration changes were made.
 
-## Latest validation results — October 15, 2026
+## Previous validation results — October 15, 2026
 
-Command run: `npm run test:e2e`. **114 scenarios × 2 projects = 228 executions**, taking about 9 minutes 49 seconds including setup. Results were read from `test-results/e2e-results.json`:
+The first full run of `npm run test:e2e` executed **114 scenarios × 2 projects = 228 executions**. It completed with 214 passes and the 14 failures described above. It used Node v23.8.0, outside the repository's supported engine range.
 
 | Spec | Passed | Failed | Skipped |
 | --- | ---: | ---: | ---: |
@@ -104,7 +106,7 @@ Command run: `npm run test:e2e`. **114 scenarios × 2 projects = 228 executions*
 | `support.spec.ts` | 22 | 0 | 0 |
 | **Total** | **214** | **14** | **0** |
 
-No registered test was left unrun; the feature gaps above are not test cases. Six auth failures are the student/staff 503 case and the password button in both projects; six more are the outdated `localStorage` assertions that must be aligned with the current persistence contract. Two student failures are the offline alert. The runner exit code was **1**, matching the 14 failed assertions. No tests were marked as expected failures. Reported flaky tests: 0; runner errors: 0. All 228 request audits are available, and requests to an unmocked API total **0**.
+No registered test was left unrun; the feature gaps above are not test cases. The runner exit code was **1**. No tests were marked as expected failures. Requests to an unmapped API endpoint totaled **0**.
 
 Additional validation passed:
 
@@ -114,4 +116,10 @@ node node_modules/oxlint/bin/oxlint e2e playwright.config.ts
 git diff --check
 ```
 
-Global setup also completed `tsc -b` and the E2E-specific Vite build. The build emitted existing warnings about chunk size and legacy-plugin cost; they were not changed during the test work. The run used Node **v23.8.0** on Windows, outside the repository’s supported engine range. CI and reruns on Node 22/24 were not performed. Use a supported Node version for CI.
+Global setup also completed `tsc -b` and the E2E-specific Vite build.
+
+## Latest validation results — October 28, 2026
+
+Command run: `CI=true npm run test:e2e` on Windows with Node v23.8.0. **114 scenarios × 2 projects = 228 executions; 228 passed, 0 failed, 0 skipped in 7 minutes.** The runner exited successfully. Global setup completed the E2E TypeScript check and isolated Vite build; all API requests remained mocked and no unmapped endpoint was called.
+
+Node v23.8.0 is outside the package's supported engine range. The local run set `CI=true` to exercise the CI reporter/retry settings. The GitHub Actions workflow uses Node 24, installs Chromium, and uploads `test-results/` for seven days when browser tests fail. The local build emitted the existing large-chunk and legacy-plugin timing warnings; they did not fail the run.

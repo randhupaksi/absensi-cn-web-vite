@@ -97,7 +97,7 @@ export function PremiumInput({
       />
       {trailing ? (
         <div
-          className="absolute right-3 top-1/2 -translate-y-1/2"
+          className="absolute right-3 top-1/2 z-10 -translate-y-1/2"
           onPointerEnter={() => setHovered(true)}
           onPointerLeave={() => setHovered(false)}
         >

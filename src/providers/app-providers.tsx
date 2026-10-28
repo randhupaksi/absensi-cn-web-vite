@@ -16,12 +16,7 @@ import {
 } from "react";
 import { getStoredTheme, subscribeToTheme, type AppTheme } from "@/lib/theme";
 import { subscribeAuthSession } from "@/lib/auth";
-
-const SystemStatusAlert = lazy(() =>
-  import("@/components/errors/system-status-alert").then((module) => ({
-    default: module.SystemStatusAlert,
-  })),
-);
+import { SystemStatusAlert } from "@/components/errors/system-status-alert";
 
 const Toaster = lazy(() =>
   import("sonner").then((module) => ({ default: module.Toaster })),
@@ -76,11 +71,7 @@ function DeferredSystemStatusAlert() {
     };
   }, [shouldMount]);
 
-  return shouldMount ? (
-    <Suspense fallback={null}>
-      <SystemStatusAlert />
-    </Suspense>
-  ) : null;
+  return shouldMount ? <SystemStatusAlert /> : null;
 }
 
 export function AppProviders({ children }: AppProvidersProps) {
