@@ -68,7 +68,7 @@ export function TicketConversationHeader({
       </div>
 
       {adminView ? (
-        <div className="mt-5 grid grid-cols-2 gap-3 rounded-xl border border-slate-200 bg-white/75 p-4 text-sm dark:border-slate-700 dark:bg-slate-900/70 sm:grid-cols-4">
+        <div className="mt-5 grid grid-cols-2 gap-3 rounded-xl border border-slate-200 bg-white/75 p-4 text-sm dark:border-slate-700 dark:bg-slate-900/70 sm:grid-cols-3 xl:grid-cols-5">
           <SupportInfo
             label="Akun terdeteksi"
             value={
@@ -81,6 +81,12 @@ export function TicketConversationHeader({
             label={ticket.portal === "student" ? "NIS" : "Username"}
             value={ticket.account_identifier || "-"}
           />
+          {ticket.portal === "student" ? (
+            <SupportInfo
+              label="Jenjang"
+              value={ticket.account_school_unit_code || "-"}
+            />
+          ) : null}
           <SupportInfo label="Kelas" value={ticket.class_name || "-"} />
           <SupportInfo
             label="Waktu pengajuan"

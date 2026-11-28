@@ -35,6 +35,14 @@ must be taken from the API router and target service module, not inferred from
 frontend page names. Private upload URLs remain API requests with bearer auth;
 they are not static assets or public links.
 
+Student login sends NIS and password first. The API resolves the unit when one
+account matches; only when identical credentials match multiple active units
+does it return `409 STUDENT_UNIT_CHOICE_REQUIRED`. The client then resubmits
+with `school_unit_code` (`SMK`, `SMA`, or `SMP`). Successful student sessions
+include the resolved unit ID and code. Admin sessions remain unit-universal.
+Admin support ticket responses expose `account_school_unit_code` for student
+accounts so staff can verify the selected unit before approving a reset.
+
 ## Session and privacy
 
 Protected requests use a bearer token. On logout, invalid session, or account

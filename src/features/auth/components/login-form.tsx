@@ -1,6 +1,7 @@
 "use client";
 
 import { PremiumInput } from "@/features/auth/components/premium-input";
+import { RadixSelectField } from "@/components/ui/radix-select";
 import { AppLink } from "@/components/router/app-link";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -14,6 +15,7 @@ import {
 import {
   login,
   LoginRateLimitError,
+  StudentUnitChoiceRequiredError,
   type AuthLoginResponse,
   type LoginRateLimitKind,
 } from "@/services/auth.service";
@@ -75,6 +77,7 @@ const formContent = {
 export function LoginForm({ portal }: LoginFormProps) {
   const queryClient = useQueryClient();
   const [showPassword, setShowPassword] = useState(false);
+  const [studentUnitChoiceRequired, setStudentUnitChoiceRequired] = useState(false);
   const [rateLimitKind, setRateLimitKind] = useState<LoginRateLimitKind | null>(
     null,
   );
@@ -88,11 +91,18 @@ export function LoginForm({ portal }: LoginFormProps) {
       nis: "",
       username: "",
       password: "",
+      school_unit_code: "",
     },
   });
 
   const onSubmit = async (values: LoginSchema) => {
     setRateLimitKind(null);
+    if (portal === "student" && studentUnitChoiceRequired && !values.school_unit_code) {
+      toast.error("Pilih unit sekolah", {
+        description: "NIS dan password cocok dengan lebih dari satu unit.",
+      });
+      return;
+    }
     try {
       const result = await login(values);
       const response = result.data as AuthLoginResponse;
@@ -115,6 +125,11 @@ export function LoginForm({ portal }: LoginFormProps) {
         }, 700);
       }
     } catch (error) {
+      if (error instanceof StudentUnitChoiceRequiredError) {
+        setStudentUnitChoiceRequired(true);
+        form.setValue("school_unit_code", "");
+        return;
+      }
       if (error instanceof LoginRateLimitError) {
         setRateLimitKind(error.kind);
         setRateLimitSeconds(error.retryAfterSeconds);
@@ -172,6 +187,8 @@ export function LoginForm({ portal }: LoginFormProps) {
             className="border-slate-200/90 shadow-[inset_0_0_0_1px_rgba(148,163,184,0.12)]"
             {...form.register("nis")}
             onChange={(e) => {
+              setStudentUnitChoiceRequired(false);
+              form.setValue("school_unit_code", "");
               const filtered = e.target.value.replace(/\D/g, "").slice(0, 10);
               form.setValue("nis", filtered, {
                 shouldValidate: !!form.formState.errors.nis,
@@ -210,6 +227,28 @@ export function LoginForm({ portal }: LoginFormProps) {
           )}
         </div>
       )}
+
+      {portal === "student" && studentUnitChoiceRequired ? (
+        <div className="space-y-2 rounded-2xl border border-amber-200 bg-amber-50/80 p-4 dark:border-amber-700/60 dark:bg-amber-950/35">
+          <Label htmlFor="school_unit_code" className="text-sm font-semibold text-amber-950 dark:text-amber-100">
+            Unit sekolah
+          </Label>
+          <RadixSelectField
+            id="school_unit_code"
+            value={form.watch("school_unit_code") ?? ""}
+            onValueChange={(value) => form.setValue("school_unit_code", value, { shouldValidate: true })}
+            placeholder="Pilih unit sekolah"
+            options={[
+              { value: "SMK", label: "SMK Citra Negara" },
+              { value: "SMA", label: "SMA Citra Negara" },
+              { value: "SMP", label: "SMP Citra Negara" },
+            ]}
+          />
+          <p className="text-xs leading-5 text-amber-800 dark:text-amber-200">
+            Akun dengan NIS dan password yang sama terdaftar pada beberapa unit. Pilih unit akunmu.
+          </p>
+        </div>
+      ) : null}
 
       <div className="space-y-2">
         <Label

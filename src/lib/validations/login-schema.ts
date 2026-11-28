@@ -8,6 +8,7 @@ export const loginSchema = z
     nis: z.string().optional(),
     username: z.string().optional(),
     password: z.string().min(1, "Password wajib diisi"),
+    school_unit_code: z.string().optional(),
   })
   .superRefine((values, ctx) => {
     if (values.portal === "student") {

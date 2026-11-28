@@ -44,6 +44,13 @@ export class LoginRateLimitError extends Error {
   }
 }
 
+export class StudentUnitChoiceRequiredError extends Error {
+  constructor() {
+    super("Pilih unit sekolah untuk melanjutkan login.");
+    this.name = "StudentUnitChoiceRequiredError";
+  }
+}
+
 function getRetryAfterSeconds(error: unknown) {
   if (!axios.isAxiosError(error)) return 0;
   const value = Number(error.response?.headers?.["retry-after"]);
@@ -94,6 +101,12 @@ export async function login(payload: LoginSchema) {
   } catch (error) {
     const rateLimitError = getLoginRateLimitError(error);
     if (rateLimitError) throw rateLimitError;
+    if (
+      axios.isAxiosError<ApiEnvelope<unknown>>(error) &&
+      error.response?.data?.code === "STUDENT_UNIT_CHOICE_REQUIRED"
+    ) {
+      throw new StudentUnitChoiceRequiredError();
+    }
     throw new Error(
       getUserErrorMessage(
         error,

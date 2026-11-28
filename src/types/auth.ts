@@ -12,6 +12,8 @@ export type AuthUser = {
   must_change_password: boolean;
   nis?: string;
   username?: string;
+  school_unit_id?: string;
+  school_unit_code?: string;
 };
 
 export type AuthSession = {

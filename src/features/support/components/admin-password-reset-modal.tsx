@@ -200,6 +200,13 @@ function TicketApprovalDetails({ ticket }: { ticket: SupportTicket }) {
         label="Identitas"
         value={ticket.account_identifier || "-"}
       />
+      {ticket.portal === "student" ? (
+        <ApprovalDetailRow
+          icon={Fingerprint}
+          label="Jenjang"
+          value={ticket.account_school_unit_code || "-"}
+        />
+      ) : null}
     </div>
   );
 }

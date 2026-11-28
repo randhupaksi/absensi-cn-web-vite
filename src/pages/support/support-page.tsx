@@ -81,6 +81,7 @@ export default function SupportPage() {
   const [showAccessCode, setShowAccessCode] = useState(false);
   const [reply, setReply] = useState("");
   const [identityError, setIdentityError] = useState("");
+  const [studentUnitChoiceRequired, setStudentUnitChoiceRequired] = useState(false);
   const [notificationPromptOpen, setNotificationPromptOpen] = useState(false);
   const lastPublicMessageID = useRef<string | undefined>(undefined);
   const queryClient = useQueryClient();
@@ -91,6 +92,7 @@ export default function SupportPage() {
     defaultValues: {
       portal: requestedPortal,
       identifier: "",
+      school_unit_code: "",
       requester_name: "",
       message: "",
     },
@@ -108,6 +110,8 @@ export default function SupportPage() {
       shouldValidate: false,
     });
     form.clearErrors(["identifier", "requester_name"]);
+    form.setValue("school_unit_code", "");
+    setStudentUnitChoiceRequired(false);
     setIdentityError("");
   };
 
@@ -168,6 +172,7 @@ export default function SupportPage() {
     mutationFn: createPublicSupportTicket,
     onSuccess: (result) => {
       setIdentityError("");
+      setStudentUnitChoiceRequired(false);
       const next = {
         referenceCode: result.ticket.reference_code,
         accessCode: result.access_code,
@@ -181,6 +186,11 @@ export default function SupportPage() {
     },
     onError: (error) => {
       const apiError = error as Error & { code?: string };
+      if (apiError.code === "STUDENT_UNIT_CHOICE_REQUIRED") {
+        setStudentUnitChoiceRequired(true);
+        setIdentityError("");
+        return;
+      }
       if (apiError.code === "ACCOUNT_DETAILS_NOT_MATCHED") {
         setIdentityError(
           portal === "student"
@@ -408,9 +418,17 @@ export default function SupportPage() {
                 </div>
 
                 <form
-                  onSubmit={form.handleSubmit((values) =>
-                    createMutation.mutate(values),
-                  )}
+                  onSubmit={form.handleSubmit((values) => {
+                    if (
+                      portal === "student" &&
+                      studentUnitChoiceRequired &&
+                      !values.school_unit_code
+                    ) {
+                      setIdentityError("Pilih unit sekolah sebelum mengirim tiket.");
+                      return;
+                    }
+                    createMutation.mutate(values);
+                  })}
                   aria-hidden={mode !== "create" || Boolean(justCreated)}
                   className={`${mode === "create" && !justCreated ? "" : "hidden"} rounded-[30px] border border-slate-200/80 bg-white/95 p-5 shadow-[0_22px_60px_rgba(15,23,42,0.09)] dark:border-slate-700 dark:bg-slate-900/90 sm:p-7`}
                 >
@@ -465,6 +483,8 @@ export default function SupportPage() {
                         {...form.register("requester_name")}
                         onChange={(event) => {
                           setIdentityError("");
+                          setStudentUnitChoiceRequired(false);
+                          form.setValue("school_unit_code", "");
                           form.setValue(
                             "requester_name",
                             event.currentTarget.value,
@@ -494,6 +514,8 @@ export default function SupportPage() {
                         {...form.register("identifier")}
                         onChange={(event) => {
                           setIdentityError("");
+                          setStudentUnitChoiceRequired(false);
+                          form.setValue("school_unit_code", "");
                           if (portal === "student") {
                             const value = event.currentTarget.value
                               .replace(/\D/g, "")
@@ -519,6 +541,31 @@ export default function SupportPage() {
                       />
                     </FormField>
                   </div>
+
+                  {portal === "student" && studentUnitChoiceRequired ? (
+                    <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50/80 p-4 dark:border-amber-700/60 dark:bg-amber-950/35">
+                      <FormField label="Unit sekolah">
+                        <select
+                          value={form.watch("school_unit_code") ?? ""}
+                          onChange={(event) => {
+                            setIdentityError("");
+                            form.setValue("school_unit_code", event.currentTarget.value, {
+                              shouldValidate: true,
+                            });
+                          }}
+                          className="h-14 w-full rounded-[1.2rem] border border-slate-200 bg-white px-4 text-sm text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-700 dark:bg-[#172532] dark:text-slate-100"
+                        >
+                          <option value="">Pilih unit sekolah</option>
+                          <option value="SMK">SMK Citra Negara</option>
+                          <option value="SMA">SMA Citra Negara</option>
+                          <option value="SMP">SMP Citra Negara</option>
+                        </select>
+                      </FormField>
+                      <p className="mt-2 text-xs leading-5 text-amber-800 dark:text-amber-200">
+                        Identitasmu cocok di lebih dari satu unit. Pilih unit akun siswa yang ingin dipulihkan.
+                      </p>
+                    </div>
+                  ) : null}
 
                   {identityError ? (
                     <p

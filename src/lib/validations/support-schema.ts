@@ -4,6 +4,7 @@ export const publicSupportTicketSchema = z
   .object({
     portal: z.enum(["student", "staff"]),
     identifier: z.string().trim(),
+    school_unit_code: z.string().optional(),
     requester_name: z
       .string()
       .trim()

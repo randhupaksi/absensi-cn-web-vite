@@ -33,6 +33,7 @@ export type SupportTicket = {
   portal: "student" | "staff";
   account_identifier?: string;
   account_name?: string;
+  account_school_unit_code?: string;
   class_name?: string;
   account_role?: string;
   category: SupportTicketCategory;
