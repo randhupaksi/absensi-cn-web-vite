@@ -14,6 +14,7 @@ const validNIS = z
 const baseStudentProfileSchema = z.object({
   name: z.string().trim().min(1, "Nama siswa wajib diisi."),
   nis: validNIS,
+  school_unit_id: z.string().trim().min(1, "Unit sekolah wajib dipilih."),
   nisn: exactDigits("NISN"),
   gender: z.enum(["MALE", "FEMALE"], {
     message: "Jenis kelamin wajib dipilih.",

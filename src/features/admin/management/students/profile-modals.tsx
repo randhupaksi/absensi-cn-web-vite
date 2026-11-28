@@ -37,6 +37,7 @@ const ACTIVE_OPTIONS = [
 const EMPTY_FORM: StudentProfileFormValues = {
   name: "",
   nis: "",
+  school_unit_id: "",
   nisn: "",
   password: "",
   gender: "MALE",
@@ -104,6 +105,7 @@ export function StudentProfileEditModal({
     ? {
         name: student.name,
         nis: student.nis,
+        school_unit_id: student.school_unit_id,
         nisn: student.nisn ?? "",
         password: "",
         gender: student.gender === "FEMALE" ? "FEMALE" : "MALE",
@@ -115,6 +117,19 @@ export function StudentProfileEditModal({
     resolver: zodResolver(editStudentProfileSchema),
     defaultValues: defaults,
   });
+  useEffect(() => {
+    if (!student || !open) return;
+    form.reset({
+      name: student.name,
+      nis: student.nis,
+      school_unit_id: student.school_unit_id,
+      nisn: student.nisn ?? "",
+      password: "",
+      gender: student.gender === "FEMALE" ? "FEMALE" : "MALE",
+      class_id: currentClassId ?? "",
+      is_active: student.is_active,
+    });
+  }, [currentClassId, form, open, student]);
   if (!student) return null;
   return (
     <StudentFormModal
@@ -128,6 +143,7 @@ export function StudentProfileEditModal({
       isPending={isPending}
       onSubmit={onSubmit}
       submitLabel="Update Siswa"
+      lockedUnitId={student.school_unit_id}
     />
   );
 }
@@ -143,12 +159,14 @@ function StudentFormModal({
   isPending,
   onSubmit,
   submitLabel,
+  lockedUnitId,
 }: CommonProps & {
   title: string;
   description: string;
   icon: typeof UsersRound;
   form: ReturnType<typeof useForm<StudentProfileFormValues>>;
   submitLabel: string;
+  lockedUnitId?: string;
 }) {
   const errors = form.formState.errors;
   const [selectedUnitId, setSelectedUnitId] = useState("");
@@ -167,9 +185,11 @@ function StudentFormModal({
     const initialClass = activeClasses.find(
       (item) => item.id === form.getValues("class_id"),
     );
-    setSelectedUnitId(initialClass?.school_unit_id ?? "");
+    const unitId = form.getValues("school_unit_id") || initialClass?.school_unit_id || "";
+    setSelectedUnitId(unitId);
+    if (unitId) form.setValue("school_unit_id", unitId);
     setSelectedMajorId(initialClass?.major_id ?? "");
-  }, [activeClasses, form, open]);
+  }, [activeClasses, form, lockedUnitId, open]);
 
   const unitOptions = useMemo(() => {
     const units = new Map<string, AdminClass>();
@@ -222,7 +242,9 @@ function StudentFormModal({
   );
 
   const changeUnit = (unitId: string) => {
+    if (lockedUnitId && unitId !== lockedUnitId) return;
     setSelectedUnitId(unitId);
+    form.setValue("school_unit_id", unitId, { shouldValidate: true });
     setSelectedMajorId("");
     if (selectedClass && selectedClass.school_unit_id !== unitId) {
       form.setValue("class_id", "", { shouldValidate: true });
@@ -291,7 +313,9 @@ function StudentFormModal({
               onValueChange={changeUnit}
               placeholder="Pilih jenjang sekolah"
               options={unitOptions}
+              disabled={Boolean(lockedUnitId)}
             />
+            <FieldError message={errors.school_unit_id?.message} />
           </FieldGroup>
           <FieldGroup label="Jurusan">
             <RadixSelectField
@@ -316,6 +340,7 @@ function StudentFormModal({
                   );
                   if (selected) {
                     setSelectedUnitId(selected.school_unit_id);
+                    form.setValue("school_unit_id", selected.school_unit_id, { shouldValidate: true });
                     setSelectedMajorId(selected.major_id);
                   }
                 }}

@@ -298,6 +298,7 @@ export type StudentRosterExcelClass = {
 };
 
 export type StudentRosterExcelSheet = {
+  schoolUnitCode: string;
   gradeLabel: string;
   majorCode: string;
   majorName: string;
@@ -360,7 +361,7 @@ function createStudentRosterMajorSheet(
   footerLabel: string | undefined,
   usedNames: Set<string>,
 ) {
-  const sheetName = `${definition.gradeLabel} ${definition.majorCode}`.trim();
+  const sheetName = `${definition.schoolUnitCode} ${definition.gradeLabel} ${definition.majorCode}`.trim();
   const sheet = createSheet(
     uniqueSheetName(sheetName, usedNames),
     COLORS.emerald700,
@@ -393,7 +394,7 @@ function createStudentRosterMajorSheet(
     sheet,
     5,
     1,
-    `Data siswa Citra Negara Attendance System untuk tingkat ${definition.gradeLabel} jurusan ${definition.majorCode.toUpperCase()}. Setiap tabel menampilkan data satu kelas beserta tahun ajarannya.`,
+    `Data siswa ${definition.schoolUnitCode} Citra Negara Attendance System untuk tingkat ${definition.gradeLabel} jurusan ${definition.majorCode.toUpperCase()}. Setiap tabel menampilkan data satu kelas beserta tahun ajarannya.`,
     {
       font: { size: 8.5, color: COLORS.slate600 },
       fill: COLORS.emerald50,

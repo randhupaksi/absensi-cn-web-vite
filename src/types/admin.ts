@@ -460,6 +460,8 @@ export type AdminStudent = {
   user_id: string;
   name: string;
   nis: string;
+  school_unit_id: string;
+  school_unit_code: string;
   nisn?: string;
   gender?: string;
   is_active: boolean;
@@ -472,6 +474,7 @@ export type AdminStudent = {
 export type AdminStudentPayload = {
   name: string;
   nis: string;
+  school_unit_id: string;
   nisn: string;
   password: string;
   gender: string;

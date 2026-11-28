@@ -87,6 +87,7 @@ export async function exportStudentRosterExcel({
   const sheetsByMajor = new Map<
     string,
     {
+      schoolUnitCode: string;
       gradeLabel: string;
       majorCode: string;
       majorName: string;
@@ -97,6 +98,7 @@ export async function exportStudentRosterExcel({
   classRows.forEach((classRow) => {
     const key = `${classRow.schoolUnitCode}:${classRow.gradeLabel}:${classRow.majorCode}`;
     const sheet = sheetsByMajor.get(key) ?? {
+      schoolUnitCode: classRow.schoolUnitCode,
       gradeLabel: classRow.gradeLabel,
       majorCode: classRow.majorCode,
       majorName: classRow.majorName,
@@ -112,6 +114,7 @@ export async function exportStudentRosterExcel({
 
   const majorSheets = [...sheetsByMajor.values()].sort(
     (left, right) =>
+      left.schoolUnitCode.localeCompare(right.schoolUnitCode, "id") ||
       Number(left.gradeLabel) - Number(right.gradeLabel) ||
       left.majorCode.localeCompare(right.majorCode, "id"),
   );

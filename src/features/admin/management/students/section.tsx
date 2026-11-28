@@ -146,6 +146,9 @@ export function StudentSection({
     classes.forEach((item) =>
       units.set(item.school_unit_id, item.school_unit_code),
     );
+    students.forEach((item) =>
+      units.set(item.school_unit_id, item.school_unit_code),
+    );
 
     return [
       { value: "all", label: "Semua jenjang" },
@@ -153,7 +156,7 @@ export function StudentSection({
         (left, right) => left.label.localeCompare(right.label, "id"),
       ),
     ];
-  }, [classes]);
+  }, [classes, students]);
 
   const majorFilterOptions = useMemo(() => {
     const majors = new Map<string, string>();
@@ -373,14 +376,20 @@ export function StudentSection({
   const filteredStudents = useMemo(
     () =>
       students.filter((student) => {
+        const requiresMembershipFilter =
+          gradeFilter !== "all" ||
+          majorFilter !== "all" ||
+          classFilter !== "all";
         const matchesAcademic =
           !hasAcademicFilter ||
-          memberships.some(
-            (membership) =>
-              membership.student_id === student.id &&
-              membership.is_active &&
-              matchingClassIDs.has(membership.class_id),
-          );
+          ((unitFilter === "all" || student.school_unit_id === unitFilter) &&
+            (!requiresMembershipFilter ||
+              memberships.some(
+                (membership) =>
+                  membership.student_id === student.id &&
+                  membership.is_active &&
+                  matchingClassIDs.has(membership.class_id),
+              )));
         const matchesQuery =
           normalizedQuery.length === 0 ||
           student.name.toLowerCase().includes(normalizedQuery) ||
@@ -389,11 +398,15 @@ export function StudentSection({
         return matchesAcademic && matchesQuery;
       }),
     [
+      classFilter,
+      gradeFilter,
       hasAcademicFilter,
+      majorFilter,
       matchingClassIDs,
       memberships,
       normalizedQuery,
       students,
+      unitFilter,
     ],
   );
 
@@ -768,7 +781,7 @@ export function StudentSection({
           <TabsContent value="profiles" className="mt-4">
             <DataTableCard
               isLoading={isLoading}
-              columnCount={7}
+              columnCount={8}
               isEmpty={filteredStudents.length === 0}
               emptyTitle="Belum ada siswa"
               emptyDescription="Tambahkan siswa baru agar data muncul pada daftar ini."
@@ -795,6 +808,7 @@ export function StudentSection({
                         />
                         <div className="mt-4 space-y-3">
                           <MobileDataField label="NIS" value={student.nis} />
+                          <MobileDataField label="Jenjang" value={student.school_unit_code} />
                           <MobileDataField
                             label="NISN"
                             value={student.nisn || "-"}
@@ -853,6 +867,7 @@ export function StudentSection({
                   labels={[
                     "Siswa",
                     "NIS / NISN",
+                    "Jenjang",
                     "Kelas Aktif",
                     "Gender",
                     "Password Diubah",
@@ -883,6 +898,7 @@ export function StudentSection({
                           </p>
                         </div>
                       </DataTableCell>
+                      <DataTableCell>{student.school_unit_code}</DataTableCell>
                       <DataTableCell>
                         {memberships.find(
                           (membership) =>
