@@ -28,6 +28,10 @@ import {
   type ReportFormat,
 } from "@/features/reports/shared/report-question-ui";
 import { exportStyledExcelReport } from "@/lib/reports/excel-report-kit";
+import {
+  effectiveAttendanceStatus,
+  formatAttendanceStatus,
+} from "@/features/attendance-correction/format";
 import { getTeacherHomeroomAttendanceOverview } from "@/services/staff.service";
 import type {
   StaffAttendanceRecord,
@@ -163,12 +167,7 @@ async function generateDailyWalasAbsensiPdf(
       const row: string[] = [String(index + 1), record.student_name, tanggal];
       if (columns.nis) row.push(record.nis);
       if (columns.status) {
-        row.push(
-          record.status
-            ? record.status.charAt(0).toUpperCase() +
-                record.status.slice(1).toLowerCase()
-            : "-",
-        );
+        row.push(formatAttendanceStatus(effectiveAttendanceStatus(record)));
       }
       if (columns.checkin) {
         row.push(
@@ -337,10 +336,7 @@ async function generateRangeWalasAbsensiPdf(
         record.student_name,
         record.nis,
         formatGender(record.gender),
-        record.status
-          ? record.status.charAt(0).toUpperCase() +
-            record.status.slice(1).toLowerCase()
-          : "-",
+        formatAttendanceStatus(effectiveAttendanceStatus(record)),
       ]),
       startY: startY + 3,
       margin: { left: mx, right: mx },
@@ -556,7 +552,8 @@ async function generateDailyWalasAbsensiExcel(
         ? [
             {
               header: "Status",
-              value: (record: StaffAttendanceRecord) => record.status,
+              value: (record: StaffAttendanceRecord) =>
+                effectiveAttendanceStatus(record),
               width: 15,
               kind: "status" as const,
             },
@@ -643,7 +640,7 @@ function buildCumulativeRows(records: StaffAttendanceRecord[]) {
       attendance_percentage: 0,
     };
 
-    switch (record.status?.toLowerCase()) {
+    switch (effectiveAttendanceStatus(record).toLowerCase()) {
       case "hadir":
         row.h += 1;
         break;
@@ -885,7 +882,8 @@ export function WalasAbsensiReportModal({
       let records = rawRecords;
       if (statusFilter && statusFilter !== "Semua") {
         records = records.filter(
-          (record) => record.status?.toLowerCase() === statusFilter,
+          (record) =>
+            effectiveAttendanceStatus(record).toLowerCase() === statusFilter,
         );
       }
 
@@ -899,7 +897,10 @@ export function WalasAbsensiReportModal({
           return first.student_name.localeCompare(second.student_name, "id");
         if (sortBy === "nis") return first.nis.localeCompare(second.nis, "id");
         if (sortBy === "status")
-          return (first.status ?? "").localeCompare(second.status ?? "", "id");
+          return effectiveAttendanceStatus(first).localeCompare(
+            effectiveAttendanceStatus(second),
+            "id",
+          );
         if (sortBy === "checkin")
           return (first.check_in_at ?? "").localeCompare(
             second.check_in_at ?? "",

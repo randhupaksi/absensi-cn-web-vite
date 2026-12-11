@@ -258,15 +258,20 @@ class SharedStrings {
   }
 }
 
-export function createStyledXlsx<Row>(definition: ExcelReportDefinition<Row>) {
+export function createStyledXlsx<Row, AdditionalSheetRow = Row>(
+  definition: ExcelReportDefinition<Row, AdditionalSheetRow>,
+) {
+  const { additionalSheets = [], ...baseFields } = definition;
+  const baseDefinition = baseFields as ExcelReportDefinition<Row>;
   const sheets = [
-    createSummarySheet(definition),
+    createSummarySheet(baseDefinition),
     definition.includeDataSheet === false
       ? undefined
-      : createDataSheet(definition),
-    ...(definition.additionalSheets ?? []).map((item) =>
-      createDataSheet({
-        ...definition,
+      : createDataSheet(baseDefinition),
+    ...additionalSheets.map((item) =>
+      createDataSheet<AdditionalSheetRow>({
+        ...baseDefinition,
+        groupBy: undefined,
         dataSheetName: item.name,
         rows: item.rows,
         columns: item.columns,
@@ -277,7 +282,7 @@ export function createStyledXlsx<Row>(definition: ExcelReportDefinition<Row>) {
     ),
     ...(definition.includeStatisticsSheet === false
       ? []
-      : [createStatisticsSheet(definition)]),
+      : [createStatisticsSheet(baseDefinition)]),
   ].filter((sheet): sheet is Sheet => Boolean(sheet));
 
   return createWorkbookArchive(sheets, definition.title, definition.subtitle);
@@ -361,7 +366,8 @@ function createStudentRosterMajorSheet(
   footerLabel: string | undefined,
   usedNames: Set<string>,
 ) {
-  const sheetName = `${definition.schoolUnitCode} ${definition.gradeLabel} ${definition.majorCode}`.trim();
+  const sheetName =
+    `${definition.schoolUnitCode} ${definition.gradeLabel} ${definition.majorCode}`.trim();
   const sheet = createSheet(
     uniqueSheetName(sheetName, usedNames),
     COLORS.emerald700,
@@ -376,10 +382,16 @@ function createStudentRosterMajorSheet(
   merge(sheet, 2, 1, 3, 6);
   merge(sheet, 4, 1, 4, 6);
   merge(sheet, 5, 1, 5, 6);
-  setCell(sheet, 1, 1, "CITRA NEGARA ATTENDANCE SYSTEM  /  DATA SISWA PER TINGKAT DAN JURUSAN", {
-    font: { size: 8, bold: true, color: COLORS.emerald200 },
-    fill: COLORS.emerald950,
-  });
+  setCell(
+    sheet,
+    1,
+    1,
+    "CITRA NEGARA ATTENDANCE SYSTEM  /  DATA SISWA PER TINGKAT DAN JURUSAN",
+    {
+      font: { size: 8, bold: true, color: COLORS.emerald200 },
+      fill: COLORS.emerald950,
+    },
+  );
   setCell(sheet, 2, 1, sheetName.toUpperCase(), {
     font: { name: "Aptos Display", size: 21, bold: true, color: COLORS.white },
     fill: COLORS.emerald950,
@@ -614,10 +626,16 @@ function createEmptyRosterSheet(footerLabel?: string) {
   const sheet = createSheet("Data Siswa", COLORS.emerald700, footerLabel);
   sheet.widths.set(1, 58);
   merge(sheet, 1, 1, 1, 1);
-  setCell(sheet, 1, 1, "CITRA NEGARA ATTENDANCE SYSTEM  /  DATA SISWA PER KELAS", {
-    font: { size: 12, bold: true, color: COLORS.white },
-    fill: COLORS.emerald950,
-  });
+  setCell(
+    sheet,
+    1,
+    1,
+    "CITRA NEGARA ATTENDANCE SYSTEM  /  DATA SISWA PER KELAS",
+    {
+      font: { size: 12, bold: true, color: COLORS.white },
+      fill: COLORS.emerald950,
+    },
+  );
   setCell(
     sheet,
     3,
@@ -817,10 +835,16 @@ function createSummarySheet<Row>(definition: ExcelReportDefinition<Row>) {
   if (metricsOnRight) {
     sectionTitleAt(sheet, metricsStart, "RINGKASAN DATA", 5);
   } else {
-    sectionTitle(sheet, metricsStart, "RINGKASAN DATA", "Angka utama untuk pembacaan cepat");
+    sectionTitle(
+      sheet,
+      metricsStart,
+      "RINGKASAN DATA",
+      "Angka utama untuk pembacaan cepat",
+    );
   }
   metrics.forEach((metric, index) => {
-    const row = metricsStart + 1 + (metricsOnRight ? index : Math.floor(index / 2)) * 3;
+    const row =
+      metricsStart + 1 + (metricsOnRight ? index : Math.floor(index / 2)) * 3;
     const start = metricsOnRight ? 5 : index % 2 === 0 ? 2 : 5;
     const tone = metricTone(metric.tone ?? "emerald");
     merge(sheet, row, start, row, start + 1);
@@ -1487,7 +1511,8 @@ function renderSheet(sheet: Sheet, styles: Styles, strings: SharedStrings) {
       '" activePane="bottomLeft" state="frozen"/>'
     : "";
   const footer = xmlEscape(
-    sheet.footerLabel ?? "CITRA NEGARA ATTENDANCE SYSTEM - Sekolah Citra Negara",
+    sheet.footerLabel ??
+      "CITRA NEGARA ATTENDANCE SYSTEM - Sekolah Citra Negara",
   );
   return (
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetPr><tabColor rgb="FF' +

@@ -13,13 +13,20 @@ export type ExcelReportColumn<Row> = {
   totalValue?: ExcelReportValue;
 };
 
+export type ExcelReportAdditionalSheet<Row> = {
+  name: string;
+  rows: Row[];
+  columns: Array<ExcelReportColumn<Row>>;
+  showColumnFilters?: boolean;
+};
+
 export type ExcelReportMetric = {
   label: string;
   value: string | number;
   tone?: "emerald" | "sky" | "violet" | "amber" | "rose" | "slate";
 };
 
-export type ExcelReportDefinition<Row> = {
+export type ExcelReportDefinition<Row, AdditionalSheetRow = Row> = {
   filename: string;
   title: string;
   subtitle: string;
@@ -35,19 +42,14 @@ export type ExcelReportDefinition<Row> = {
   footerLabel?: string;
   groupBy?: (row: Row) => string;
   includeDataSheet?: boolean;
-  additionalSheets?: Array<{
-    name: string;
-    rows: Row[];
-    columns: Array<ExcelReportColumn<Row>>;
-    showColumnFilters?: boolean;
-  }>;
+  additionalSheets?: Array<ExcelReportAdditionalSheet<AdditionalSheetRow>>;
 };
 
 const MIME_XLSX =
   "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
-export async function exportStyledExcelReport<Row>(
-  definition: ExcelReportDefinition<Row>,
+export async function exportStyledExcelReport<Row, AdditionalSheetRow = Row>(
+  definition: ExcelReportDefinition<Row, AdditionalSheetRow>,
 ) {
   const buffer = createStyledXlsx(definition);
   const blob = new Blob([buffer], { type: MIME_XLSX });

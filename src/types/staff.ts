@@ -100,6 +100,18 @@ export type StaffAttendanceRecord = AttendanceLocationEvidence & {
   attendance_date: string;
   check_in_at?: string;
   status: string;
+  effective_status?: string;
+  correction_only?: boolean;
+  rapor_correction?: {
+    source_status: string;
+    effective_status: string;
+    source_kind: string;
+    reason: string;
+    source_reference?: string;
+    actor_name?: string;
+    applied_at: string;
+    digital_conflict?: boolean;
+  };
   photo_url?: string;
   notes?: string;
   verified_by?: string;
