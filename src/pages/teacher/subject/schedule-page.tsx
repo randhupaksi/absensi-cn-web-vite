@@ -1,4 +1,4 @@
-import { EmptyState } from "@/features/admin/dashboard/widgets/empty-state";
+import { EmptyState } from "@/components/ui/empty-state";
 import { WalasShell } from "@/features/staff/components/homeroom-shell";
 import { BackButton } from "@/components/ui/back-button";
 import { ExportImportActions } from "@/components/ui/export-import-actions";
