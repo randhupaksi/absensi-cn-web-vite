@@ -13,6 +13,12 @@ export class MockApi {
   readonly blocked: string[] = [];
   private handlers = new Map<string, Handler>();
 
+  constructor() {
+    // Dashboards may make one optional, authenticated popup claim after their
+    // primary data is ready. Existing specs default it to a no-op response.
+    this.data("POST", "/announcements/popup-claim", { available: false });
+  }
+
   on(method: string, path: string, handler: Handler) { this.handlers.set(`${method} ${path}`, handler); }
   data(method: string, path: string, data: unknown, status = 200) {
     this.on(method, path, (route) => json(route, data, status));
