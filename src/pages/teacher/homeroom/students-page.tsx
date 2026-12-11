@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "@/lib/dynamic";
-import { EmptyState } from "@/features/admin/dashboard/widgets/empty-state";
+import { EmptyState } from "@/components/ui/empty-state";
 import { KpiCard } from "@/features/admin/dashboard/widgets/kpi-card";
 import {
   ActionIconButton,

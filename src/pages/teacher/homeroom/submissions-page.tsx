@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "@/lib/dynamic";
-import { EmptyState } from "@/features/admin/dashboard/widgets/empty-state";
+import { EmptyState } from "@/components/ui/empty-state";
 import { KpiCard } from "@/features/admin/dashboard/widgets/kpi-card";
 import {
   ActionIconButton,
@@ -21,6 +21,7 @@ import {
   usePagination,
 } from "@/features/admin/management/shared/section-ui";
 import { WalasShell } from "@/features/staff/components/homeroom-shell";
+import { WalasAttendanceCorrectionRequestsPage } from "@/pages/teacher/homeroom/attendance-correction-requests-page";
 import {
   formatDate,
   formatDateTime,
@@ -52,6 +53,7 @@ import {
   Upload,
 } from "lucide-react";
 import { useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 
@@ -97,6 +99,15 @@ const emptyOverview: StaffHomeroomSubmissionOverview = {
 };
 
 export function WalasSubmissionsPage() {
+  const [searchParams] = useSearchParams();
+  return searchParams.get("tab") === "koreksi-absensi" ? (
+    <WalasAttendanceCorrectionRequestsPage />
+  ) : (
+    <WalasLeaveSubmissionsPage />
+  );
+}
+
+function WalasLeaveSubmissionsPage() {
   const queryClient = useQueryClient();
   const [query, setQuery] = useState("");
   const debouncedQuery = useDebouncedValue(query);
@@ -190,6 +201,10 @@ export function WalasSubmissionsPage() {
       {() => (
         <>
           <section className="relative overflow-hidden rounded-[30px] border border-white/75 bg-[linear-gradient(180deg,rgba(255,255,255,0.96)_0%,rgba(250,253,252,0.94)_52%,rgba(245,252,249,0.96)_100%)] p-4 sm:p-5 lg:p-6">
+            <nav aria-label="Jenis pengajuan Walas" className="mb-5 flex w-full max-w-full items-center gap-1 rounded-2xl border border-slate-200/80 bg-white/75 p-1 sm:mb-6 sm:w-fit sm:rounded-full dark:border-slate-700 dark:bg-slate-900/80">
+              <Link to="/dashboard/teacher/homeroom/submissions" aria-current="page" className="inline-flex min-h-10 min-w-0 flex-1 items-center justify-center rounded-full bg-emerald-100 px-3 text-center text-sm font-semibold text-emerald-900 shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 sm:flex-none sm:px-4 dark:bg-emerald-950/50 dark:text-emerald-200">Izin dan Sakit</Link>
+              <Link to="/dashboard/teacher/homeroom/submissions?tab=koreksi-absensi" className="inline-flex min-h-10 min-w-0 flex-1 items-center justify-center rounded-full px-3 text-center text-sm font-semibold text-slate-600 transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 sm:flex-none sm:px-4 dark:text-slate-300 dark:hover:bg-slate-800">Koreksi Absensi</Link>
+            </nav>
             <div className="relative flex flex-col gap-5 border-b border-slate-200/80 pb-5 sm:gap-6">
               <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
                 <div className="space-y-4">
