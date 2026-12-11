@@ -1,7 +1,7 @@
 "use client";
 
 import { ShieldEllipsis } from "lucide-react";
-import { EmptyState } from "@/features/admin/dashboard/widgets/empty-state";
+import { EmptyState } from "@/components/ui/empty-state";
 
 type RoleDistributionTableProps = {
   totalUsers: number;

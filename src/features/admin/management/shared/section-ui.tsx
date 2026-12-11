@@ -2,7 +2,7 @@
 
 /* oxlint-disable react/only-export-components -- Shared management UI intentionally exposes components, hooks, and presentation helpers from one module. */
 
-import { EmptyState } from "@/features/admin/dashboard/widgets/empty-state";
+import { EmptyState } from "@/components/ui/empty-state";
 import { ScrollableTabsWrapper } from "@/features/admin/dashboard/widgets/scrollable-tabs";
 import { RadixSelectField } from "@/components/ui/radix-select";
 import {
@@ -92,11 +92,13 @@ export function SearchFilterBar({
   onChange,
   placeholder,
   className = "",
+  showAdjustIcon = true,
 }: {
   value: string;
   onChange: (value: string) => void;
   placeholder: string;
   className?: string;
+  showAdjustIcon?: boolean;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const lastCommittedValueRef = useRef(value);
@@ -123,9 +125,11 @@ export function SearchFilterBar({
       onClick={() => inputRef.current?.focus()}
       className={`flex h-14 cursor-text items-center gap-3 rounded-[24px] border border-slate-300/80 bg-white/84 px-4 shadow-[0_14px_28px_rgba(15,23,42,0.05),inset_0_1px_0_rgba(255,255,255,0.92)] transition-[border-color,box-shadow,background-color] duration-200 hover:border-emerald-400 focus-within:border-emerald-500 focus-within:shadow-[0_0_0_3px_rgba(16,185,129,0.2),0_16px_32px_rgba(15,23,42,0.08)] active:border-emerald-500 active:shadow-[0_0_0_3px_rgba(16,185,129,0.2),0_16px_32px_rgba(15,23,42,0.08)] dark:border-slate-600 dark:bg-slate-800/60 dark:shadow-none dark:hover:!border-emerald-400/70 dark:hover:!bg-slate-800/60 dark:hover:!shadow-[0_0_0_2px_rgba(52,211,153,0.08)] dark:focus-within:!border-emerald-400/75 dark:focus-within:!bg-slate-800/60 dark:focus-within:!shadow-[0_0_0_2px_rgba(52,211,153,0.15)] dark:active:!border-emerald-400/75 dark:active:!bg-slate-900 ${className}`}
     >
-      <span className="flex size-9 items-center justify-center rounded-2xl bg-[linear-gradient(180deg,#ffffff_0%,#f4faf7_100%)] text-slate-400 shadow-[0_8px_18px_rgba(15,23,42,0.06)] dark:bg-none dark:bg-slate-800 dark:text-slate-300 dark:shadow-none">
-        <SlidersHorizontal className="size-4" />
-      </span>
+      {showAdjustIcon ? (
+        <span className="flex size-9 items-center justify-center rounded-2xl bg-[linear-gradient(180deg,#ffffff_0%,#f4faf7_100%)] text-slate-400 shadow-[0_8px_18px_rgba(15,23,42,0.06)] dark:bg-none dark:bg-slate-800 dark:text-slate-300 dark:shadow-none">
+          <SlidersHorizontal className="size-4" />
+        </span>
+      ) : null}
       <Search className="size-4 shrink-0 text-slate-400 dark:text-slate-300" />
       <input
         ref={inputRef}
@@ -185,6 +189,7 @@ export function ModalActions({
   showCancel = true,
   cancelLabel = "Batal",
   submitIcon = Save,
+  submitPendingLabel = "Menyimpan...",
   submitDisabled = false,
   submitVariant = "success",
 }: {
@@ -196,6 +201,7 @@ export function ModalActions({
   showCancel?: boolean;
   cancelLabel?: string;
   submitIcon?: LucideIcon;
+  submitPendingLabel?: string;
   submitDisabled?: boolean;
   submitVariant?: "success" | "destructive";
 }) {
@@ -222,7 +228,7 @@ export function ModalActions({
         onClick={onSubmit}
         isPending={isPending}
         disabled={submitDisabled}
-        pendingLabel="Menyimpan..."
+        pendingLabel={submitPendingLabel}
         icon={submitIcon}
       >
         {submitLabel}

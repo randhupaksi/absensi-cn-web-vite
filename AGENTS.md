@@ -20,3 +20,15 @@
   on pull requests and pushes to `main`.
 - Never add real student data, tokens, credentials, photos, or production dumps
   to source, tests, logs, or documentation.
+
+## Modal form action footers
+
+- Use one consistent footer pattern for form modals across all roles: a subtle
+  separator, neutral cancel action, and a semantic primary/destructive action
+  with the same 48px height, radius, spacing, and responsive alignment.
+- When using Admin's shared modal form actions, reuse `ModalActions` from
+  `src/features/admin/management/shared/section-ui.tsx`; do not rebuild its
+  button row with default-size `Button` components. Extend it with optional
+  labels, icons, variants, or pending text when wording or behavior differs.
+- Keep custom footers for interfaces that are not form actions, such as a
+  preview dialog with only a close button.

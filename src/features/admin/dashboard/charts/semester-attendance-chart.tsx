@@ -10,7 +10,7 @@ import {
   YAxis,
 } from "recharts";
 import { ChartNoAxesCombined } from "lucide-react";
-import { EmptyState } from "@/features/admin/dashboard/widgets/empty-state";
+import { EmptyState } from "@/components/ui/empty-state";
 import { MeasuredChart } from "@/features/admin/dashboard/charts/measured-chart";
 import { memo } from "react";
 

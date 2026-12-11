@@ -15,7 +15,7 @@ import {
   ChartSkeleton,
 } from "@/components/loading/loading-system";
 import { DataTableCard } from "@/features/admin/management/shared/section-ui";
-import { EmptyState } from "@/features/admin/dashboard/widgets/empty-state";
+import { EmptyState } from "@/components/ui/empty-state";
 import { AdminShell } from "@/features/admin/shell/shell";
 import dynamic from "@/lib/dynamic";
 import { getAccentTone } from "@/lib/ui/accent-tone";

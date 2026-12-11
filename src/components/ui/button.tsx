@@ -13,7 +13,7 @@ const buttonVariants = cva(
         default:
           "bg-primary text-primary-foreground shadow-[0_10px_22px_color-mix(in_oklab,var(--primary)_28%,transparent)] hover:-translate-y-px hover:bg-primary/90 hover:shadow-[0_14px_28px_color-mix(in_oklab,var(--primary)_34%,transparent)] active:bg-primary",
         success:
-          "bg-emerald-600 text-white shadow-[0_10px_22px_rgba(16,185,129,0.22)] hover:-translate-y-px hover:bg-emerald-700 hover:shadow-[0_14px_28px_rgba(16,185,129,0.28)] active:bg-emerald-700",
+          "bg-emerald-700 text-white shadow-[0_10px_22px_rgba(16,185,129,0.22)] hover:-translate-y-px hover:bg-emerald-800 hover:shadow-[0_14px_28px_rgba(16,185,129,0.28)] active:bg-emerald-900 dark:bg-emerald-700 dark:text-white dark:shadow-none dark:hover:bg-emerald-800 dark:hover:shadow-[0_14px_28px_rgba(16,185,129,0.2)] dark:active:bg-emerald-900",
         outline:
           "border-2 border-slate-300 bg-slate-100 text-slate-800 shadow-[0_6px_16px_rgba(15,23,42,0.08)] hover:-translate-y-px hover:border-emerald-400 hover:bg-emerald-50 hover:text-emerald-950 hover:shadow-[0_10px_22px_rgba(16,185,129,0.16)] active:bg-emerald-100/80 aria-expanded:border-emerald-400 aria-expanded:bg-emerald-50 aria-expanded:text-emerald-950 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:shadow-none dark:hover:border-emerald-500 dark:hover:bg-emerald-950/60 dark:hover:text-emerald-100 dark:active:bg-emerald-950/80 dark:aria-expanded:border-emerald-500 dark:aria-expanded:bg-emerald-950/60 dark:aria-expanded:text-emerald-100",
         secondary:
@@ -30,6 +30,7 @@ const buttonVariants = cva(
         xs: "h-6 gap-1 rounded-[min(var(--radius-md),10px)] px-2 text-xs in-data-[slot=button-group]:rounded-lg has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3",
         sm: "h-7 gap-1 rounded-[min(var(--radius-md),12px)] px-2.5 text-[0.8rem] in-data-[slot=button-group]:rounded-lg has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3.5",
         lg: "h-9 gap-1.5 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",
+        pill: "h-11 gap-2 rounded-full px-5 text-sm",
         icon: "size-8",
         "icon-xs":
           "size-6 rounded-[min(var(--radius-md),10px)] in-data-[slot=button-group]:rounded-lg [&_svg:not([class*='size-'])]:size-3",

@@ -1,7 +1,7 @@
 "use client";
 
 import { BellDot, BadgeAlert } from "lucide-react";
-import { EmptyState } from "@/features/admin/dashboard/widgets/empty-state";
+import { EmptyState } from "@/components/ui/empty-state";
 import type { AdminDashboardData } from "@/types/admin";
 
 type AnnouncementCardProps = {

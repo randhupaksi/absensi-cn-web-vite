@@ -8,7 +8,7 @@ import {
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { X, type LucideIcon } from "lucide-react";
-import { type ReactNode } from "react";
+import { type ReactNode, useId } from "react";
 import { useModalScrollLock } from "@/components/modals/modal-scroll-lock";
 
 type PremiumModalProps = {
@@ -22,8 +22,11 @@ type PremiumModalProps = {
   footerClassName?: string;
   overlayClassName?: string;
   className?: string;
+  titleClassName?: string;
   disablePointerDismissal?: boolean;
   hideCloseButton?: boolean;
+  focusTitleOnOpen?: boolean;
+  modal?: boolean;
 };
 
 export const premiumModalFieldClassName = "grid gap-2";
@@ -54,9 +57,13 @@ export function PremiumModal({
   footerClassName,
   overlayClassName,
   className,
+  titleClassName,
   disablePointerDismissal = false,
   hideCloseButton = true,
+  focusTitleOnOpen = false,
+  modal = false,
 }: PremiumModalProps) {
+  const titleId = useId();
   useModalScrollLock(open);
 
   return (
@@ -65,12 +72,13 @@ export function PremiumModal({
       // Radix Select's searchable content is portalled outside the dialog
       // popup. Keeping the dialog modal would immediately steal focus back
       // from the search input on touch devices and close the select.
-      modal={false}
+      modal={modal}
       onOpenChange={onOpenChange}
       disablePointerDismissal={disablePointerDismissal}
     >
       <DialogContent
           showCloseButton={!hideCloseButton}
+        initialFocus={focusTitleOnOpen ? () => document.getElementById(titleId) : undefined}
         overlayClassName={overlayClassName}
         className={cn(
           "!fixed !left-1/2 !top-1/2 !flex !flex-col !items-stretch !w-[min(100%,980px)] !max-h-[calc(100dvh-0.75rem)] !max-w-[calc(100vw-0.75rem)] !-translate-x-1/2 !-translate-y-1/2 !gap-0 !overflow-hidden !overscroll-none !rounded-[1.35rem] border border-white/90 bg-[linear-gradient(180deg,rgba(255,255,255,0.98)_0%,rgba(245,251,247,0.98)_100%)] p-0 text-slate-900 shadow-[0_28px_80px_rgba(15,23,42,0.18),0_6px_24px_rgba(16,185,129,0.08)] ring-0 before:pointer-events-none before:absolute before:inset-0 before:bg-[radial-gradient(circle_at_top_right,rgba(110,231,183,0.2),transparent_24%),radial-gradient(circle_at_bottom_left,rgba(187,247,208,0.18),transparent_28%)] dark:!border-slate-700 dark:!bg-slate-950 dark:!text-slate-100 dark:!shadow-[0_28px_80px_rgba(0,0,0,0.58)] dark:before:bg-[radial-gradient(circle_at_top_right,rgba(16,185,129,0.13),transparent_28%),radial-gradient(circle_at_bottom_left,rgba(20,184,166,0.09),transparent_28%)] sm:!max-h-[calc(100dvh-3rem)] sm:!max-w-[880px] sm:!rounded-[2rem]",
@@ -102,7 +110,11 @@ export function PremiumModal({
             <Icon className="size-5" />
           </span>
           <div className="min-w-0 flex-1">
-            <DialogTitle className="font-sans text-[1.08rem] font-semibold leading-[1.15] tracking-[-0.02em] text-slate-900 [text-rendering:geometricPrecision] dark:text-slate-100 sm:text-[1.16rem]">
+            <DialogTitle
+              id={focusTitleOnOpen ? titleId : undefined}
+              tabIndex={focusTitleOnOpen ? -1 : undefined}
+              className={cn("font-sans text-[1.08rem] font-semibold leading-[1.15] tracking-[-0.02em] text-slate-900 [text-rendering:geometricPrecision] dark:text-slate-100 sm:text-[1.16rem]", titleClassName)}
+            >
               {title}
             </DialogTitle>
             <DialogDescription className="mt-1.5 text-[0.9rem] leading-[1.55] text-slate-500 dark:text-slate-400">
