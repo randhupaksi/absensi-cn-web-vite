@@ -32,6 +32,9 @@ const routePreloaders: Record<string, RoutePreloader> = {
     import("@/pages/teacher/subject/history-page"),
   "/dashboard/teacher/subject/recap": () =>
     import("@/pages/teacher/subject/recap-page"),
+  "/dashboard/teacher/rapor": () => import("@/pages/teacher/rapor/index-page"),
+  "/dashboard/teacher/rapor/kelas": () =>
+    import("@/pages/teacher/rapor/kelas-page"),
   "/dashboard/teacher/subject/session": () =>
     import("@/pages/teacher/subject/session-page"),
   "/dashboard/student": () => import("@/pages/student/dashboard-page"),

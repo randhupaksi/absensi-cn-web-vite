@@ -3,6 +3,7 @@ import {
   getCurrentAuthSecurityNotice,
   getDashboardPathForUser,
   requiresInitialPasswordChange,
+  subscribeAuthSession,
   subscribeAuthSecurityNotice,
 } from "@/lib/auth";
 import type { PortalType } from "@/lib/validations/login-schema";
@@ -13,6 +14,7 @@ import {
   Suspense,
   useEffect,
   useLayoutEffect,
+  useSyncExternalStore,
   useState,
   type ReactNode,
 } from "react";
@@ -36,6 +38,11 @@ const AdminSupportNotificationBootstrap = lazy(() =>
       default: module.AdminSupportNotificationBootstrap,
     }),
   ),
+);
+const AnnouncementPopupGate = lazy(() =>
+  import("@/features/announcements/announcement-popup-gate").then((module) => ({
+    default: module.AnnouncementPopupGate,
+  })),
 );
 const LoginPage = lazy(() => import("@/pages/auth/login-page"));
 const PublicSupportPage = lazy(() => import("@/pages/support/support-page"));
@@ -97,6 +104,21 @@ const AdminSupportPage = lazy(() =>
     default: module.AdminSupportPage,
   })),
 );
+const AdminAnnouncementsPage = lazy(() =>
+  import("@/pages/admin/announcements-page").then((module) => ({
+    default: module.AdminAnnouncementsPage,
+  })),
+);
+const StudentAnnouncementsPage = lazy(() =>
+  import("@/features/announcements/recipient-announcements-page").then((module) => ({
+    default: module.StudentAnnouncementsPage,
+  })),
+);
+const TeacherAnnouncementsPage = lazy(() =>
+  import("@/features/announcements/recipient-announcements-page").then((module) => ({
+    default: module.TeacherAnnouncementsPage,
+  })),
+);
 const BKAttendancePage = lazy(() =>
   import("@/pages/bk/attendance-page").then((module) => ({
     default: module.BKAttendancePage,
@@ -125,6 +147,11 @@ const StudentDashboardPage = lazy(() =>
 const StudentHistoryPage = lazy(() =>
   import("@/pages/student/history-page").then((module) => ({
     default: module.StudentHistoryPage,
+  })),
+);
+const StudentAttendanceCorrectionsPage = lazy(() =>
+  import("@/pages/student/attendance-corrections-page").then((module) => ({
+    default: module.StudentAttendanceCorrectionsPage,
   })),
 );
 const StudentProfilePage = lazy(() =>
@@ -175,6 +202,16 @@ const MapelSchedulePage = lazy(() =>
 const MapelRecapPage = lazy(() =>
   import("@/pages/teacher/subject/recap-page").then((module) => ({
     default: module.MapelRecapPage,
+  })),
+);
+const RaporHomePage = lazy(() =>
+  import("@/pages/teacher/rapor/index-page").then((module) => ({
+    default: module.RaporHomePage,
+  })),
+);
+const RaporKelasPage = lazy(() =>
+  import("@/pages/teacher/rapor/kelas-page").then((module) => ({
+    default: module.RaporKelasPage,
   })),
 );
 const MapelSessionPage = lazy(() =>
@@ -271,6 +308,34 @@ function DeferredAdminSupportNotifications() {
   );
 }
 
+function AnnouncementPopupCoordinator() {
+  const session = useSyncExternalStore(
+    subscribeAuthSession,
+    getAuthSession,
+    () => null,
+  );
+  const { pathname } = useLocation();
+  const onStudentSection = pathname.startsWith("/dashboard/student");
+  const onTeacherSection = pathname.startsWith("/dashboard/teacher");
+
+  if (!session || requiresInitialPasswordChange(session.user)) return null;
+
+  const hasRecipientRole =
+    (onStudentSection && session.user.role === "STUDENT") ||
+    (onTeacherSection && session.user.role === "TEACHER");
+  if (!hasRecipientRole) return null;
+
+  return (
+    <Suspense fallback={null}>
+      <AnnouncementPopupGate
+        userId={session.user.id}
+        accessToken={session.accessToken}
+        safeToPresent
+      />
+    </Suspense>
+  );
+}
+
 function DashboardRedirect() {
   const session = getAuthSession();
   return (
@@ -348,6 +413,7 @@ export default function App() {
       <ScrollToTopOnNavigate />
       <DeferredAuthSecurityNotice />
       <DeferredAdminSupportNotifications />
+      <AnnouncementPopupCoordinator />
       <PageBoundary>
         <Routes>
           <Route path="/" element={<HomeRoute />} />
@@ -461,10 +527,34 @@ export default function App() {
             }
           />
           <Route
+            path="/dashboard/admin/announcements"
+            element={
+              <AdminRoute>
+                <AdminAnnouncementsPage />
+              </AdminRoute>
+            }
+          />
+          <Route
             path="/dashboard/teacher"
             element={
               <TeacherRoute>
                 <TeacherDashboardPage />
+              </TeacherRoute>
+            }
+          />
+          <Route
+            path="/dashboard/teacher/announcements"
+            element={
+              <TeacherRoute>
+                <TeacherAnnouncementsPage />
+              </TeacherRoute>
+            }
+          />
+          <Route
+            path="/dashboard/teacher/announcements/:id"
+            element={
+              <TeacherRoute>
+                <TeacherAnnouncementsPage />
               </TeacherRoute>
             }
           />
@@ -518,10 +608,34 @@ export default function App() {
             }
           />
           <Route
+            path="/dashboard/student/announcements"
+            element={
+              <StudentRoute>
+                <StudentAnnouncementsPage />
+              </StudentRoute>
+            }
+          />
+          <Route
+            path="/dashboard/student/announcements/:id"
+            element={
+              <StudentRoute>
+                <StudentAnnouncementsPage />
+              </StudentRoute>
+            }
+          />
+          <Route
             path="/dashboard/student/history"
             element={
               <StudentRoute>
                 <StudentHistoryPage />
+              </StudentRoute>
+            }
+          />
+          <Route
+            path="/dashboard/student/attendance/corrections"
+            element={
+              <StudentRoute>
+                <StudentAttendanceCorrectionsPage />
               </StudentRoute>
             }
           />
@@ -612,6 +726,30 @@ export default function App() {
             element={
               <TeacherRoute>
                 <MapelRecapPage />
+              </TeacherRoute>
+            }
+          />
+          <Route
+            path="/dashboard/teacher/rapor"
+            element={
+              <TeacherRoute>
+                <RaporHomePage />
+              </TeacherRoute>
+            }
+          />
+          <Route
+            path="/dashboard/teacher/rapor/mapel"
+            element={
+              <TeacherRoute>
+                <Navigate replace to="/dashboard/teacher/rapor" />
+              </TeacherRoute>
+            }
+          />
+          <Route
+            path="/dashboard/teacher/rapor/kelas"
+            element={
+              <TeacherRoute>
+                <RaporKelasPage />
               </TeacherRoute>
             }
           />

@@ -25,6 +25,7 @@ export function AdminShell({ children }: AdminShellProps) {
 
 function getAdminSectionTitle(pathname: string) {
   if (pathname === "/dashboard/admin") return "Dashboard Admin";
+  if (pathname.startsWith("/dashboard/admin/announcements")) return "Pengumuman";
   if (pathname.startsWith("/dashboard/admin/support")) {
     return "Pusat Bantuan";
   }

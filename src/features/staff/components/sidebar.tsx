@@ -7,6 +7,7 @@ import { AppLink as Link } from "@/components/router/app-link";
 import { useLayoutEffect, useRef } from "react";
 import {
   BookOpenCheck,
+  BellRing,
   ClipboardList,
   Building2,
   ChartColumnBig,
@@ -21,6 +22,7 @@ import {
   UserRound,
   UserCog,
   Users,
+  FileSpreadsheet,
 } from "lucide-react";
 
 export type StaffSidebarItem = {
@@ -152,11 +154,23 @@ export function StaffSidebar({
 }
 
 function resolveStaffSidebarActivePath(pathname: string) {
+  if (pathname.startsWith("/dashboard/student/attendance/corrections")) {
+    return "/dashboard/student/history";
+  }
+  if (pathname.startsWith("/dashboard/teacher/announcements/")) {
+    return "/dashboard/teacher/announcements";
+  }
+  if (pathname.startsWith("/dashboard/student/announcements/")) {
+    return "/dashboard/student/announcements";
+  }
   if (
     pathname.startsWith("/dashboard/teacher/subject/session") ||
     pathname.startsWith("/dashboard/teacher/subject/schedule")
   ) {
     return "/dashboard/teacher/subject/history";
+  }
+  if (pathname.startsWith("/dashboard/teacher/rapor/")) {
+    return "/dashboard/teacher/rapor";
   }
   return pathname;
 }
@@ -169,6 +183,7 @@ export const adminSidebarItems = [
     icon: ChartColumnBig,
   },
   { label: "Pusat Bantuan", href: "/dashboard/admin/support", icon: LifeBuoy },
+  { label: "Pengumuman", href: "/dashboard/admin/announcements", icon: BellRing },
   { label: "Guru", href: "/dashboard/admin/teachers", icon: GraduationCap },
   {
     label: "Manajemen Mapel",
@@ -299,6 +314,14 @@ export function buildTeacherWorkspaceSidebarItems(opts: {
     items.push(...guruMapelSidebarItems);
   }
 
+  if (opts.isHomeroomTeacher) {
+    items.push({
+      label: "Rapor",
+      href: "/dashboard/teacher/rapor",
+      icon: FileSpreadsheet,
+    });
+  }
+
   if (opts.hasBKScope) {
     items.push(
       {
@@ -330,6 +353,12 @@ export function buildTeacherWorkspaceSidebarItems(opts: {
     icon: LifeBuoy,
   });
 
+  items.push({
+    label: "Pengumuman",
+    href: "/dashboard/teacher/announcements",
+    icon: BellRing,
+  });
+
   return items;
 }
 
@@ -356,6 +385,11 @@ export const bkSidebarItems = [
 export const studentSidebarItems = [
   { label: "Dashboard", href: "/dashboard/student", icon: LayoutDashboard },
   { label: "Histori Absen", href: "/dashboard/student/history", icon: History },
+  {
+    label: "Pusat Bantuan",
+    href: "/dashboard/student/support",
+    icon: LifeBuoy,
+  },
+  { label: "Pengumuman", href: "/dashboard/student/announcements", icon: BellRing },
   { label: "Profil", href: "/dashboard/student/profile", icon: UserRound },
-  { label: "Pusat Bantuan", href: "/dashboard/student/support", icon: LifeBuoy },
 ] satisfies StaffSidebarItem[];

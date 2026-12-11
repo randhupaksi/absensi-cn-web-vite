@@ -25,6 +25,7 @@ import {
   type StaffSidebarItem,
 } from "./sidebar";
 import { StaffTopbar } from "./topbar";
+import { MobileBottomNavigation } from "./mobile-bottom-navigation";
 import { DashboardRouteSkeleton } from "@/components/loading/loading-system";
 import { AppErrorBoundary } from "@/components/errors/app-error-boundary";
 
@@ -62,7 +63,6 @@ export function StaffShell({
     staleTime: 60_000,
     enabled: Boolean(session?.user.role === "TEACHER"),
   });
-
   const isExpectedRole =
     session && canAccessDashboardRole(session.user, expectedRole);
   const visibleSidebarItems = useMemo(() => {
@@ -125,7 +125,11 @@ export function StaffShell({
           onLogout={handleLogout}
         />
 
-        <main className="min-w-0 space-y-4 px-3 py-3 min-[380px]:px-4 min-[380px]:py-4 md:space-y-5 md:p-5">
+        <main
+          id="staff-main-content"
+          tabIndex={-1}
+          className="staff-main-with-bottom-nav min-w-0 space-y-4 px-3 py-3 min-[380px]:px-4 min-[380px]:py-4 md:space-y-5 md:p-5"
+        >
           <StaffTopbar
             userName={session.user.name}
             userLabel={userLabel}
@@ -138,6 +142,12 @@ export function StaffShell({
             {children(session)}
           </AppErrorBoundary>
         </main>
+        <MobileBottomNavigation
+          role={expectedRole}
+          items={visibleSidebarItems}
+          pathname={pathname}
+          isDrawerOpen={mobileSidebarOpen}
+        />
       </div>
     </div>
   );

@@ -2,8 +2,7 @@ export const siteConfig = {
   name: "Citra Negara Attendance System",
   description:
     "Frontend web absensi sekolah untuk Sekolah Citra Negara dengan role siswa, walas, BK, dan admin.",
-  apiBaseUrl:
-    import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8080/api/v1",
+  apiBaseUrl: import.meta.env.VITE_API_BASE_URL ?? "/api/v1",
 };
 
 export function getApiOrigin() {
@@ -14,7 +13,7 @@ export function getApiOrigin() {
   try {
     return new URL(siteConfig.apiBaseUrl).origin;
   } catch {
-    return "http://localhost:8080";
+    return typeof window === "undefined" ? "" : window.location.origin;
   }
 }
 
