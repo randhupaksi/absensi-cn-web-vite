@@ -1,7 +1,7 @@
 "use client";
 
 import { KpiCard } from "@/features/admin/dashboard/widgets/kpi-card";
-import { EmptyState } from "@/features/admin/dashboard/widgets/empty-state";
+import { EmptyState } from "@/components/ui/empty-state";
 import { AttendanceLocationEvidence } from "@/features/attendance/components/location-evidence";
 import {
   AttendanceStatusChangeNotice,

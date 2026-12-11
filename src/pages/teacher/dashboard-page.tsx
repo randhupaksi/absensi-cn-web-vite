@@ -1,7 +1,7 @@
 "use client";
 
 import { AppLink as Link } from "@/components/router/app-link";
-import { EmptyState } from "@/features/admin/dashboard/widgets/empty-state";
+import { EmptyState } from "@/components/ui/empty-state";
 import { KpiCard } from "@/features/admin/dashboard/widgets/kpi-card";
 import { StaffShell } from "@/features/staff/components/shell";
 import { walasSidebarItems } from "@/features/staff/components/sidebar";

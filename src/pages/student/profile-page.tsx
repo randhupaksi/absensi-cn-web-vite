@@ -1,6 +1,6 @@
 "use client";
 
-import { EmptyState } from "@/features/admin/dashboard/widgets/empty-state";
+import { EmptyState } from "@/components/ui/empty-state";
 import { StudentShell } from "@/features/student/components/shell";
 import { getStudentProfile } from "@/services/student.service";
 import { formatDisplayLabel } from "@/lib/utils";

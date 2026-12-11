@@ -1,6 +1,6 @@
 "use client";
 
-import { EmptyState } from "@/features/admin/dashboard/widgets/empty-state";
+import { EmptyState } from "@/components/ui/empty-state";
 import { AttendanceLocationEvidence } from "@/features/attendance/components/location-evidence";
 import { AttendanceStatusChangeNotice } from "@/features/attendance/components/attendance-status-change-notice";
 import { PremiumModal } from "@/components/modals/premium-modal";

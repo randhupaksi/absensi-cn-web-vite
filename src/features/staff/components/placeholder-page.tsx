@@ -1,6 +1,6 @@
 "use client";
 
-import { EmptyState } from "@/features/admin/dashboard/widgets/empty-state";
+import { EmptyState } from "@/components/ui/empty-state";
 import type { DashboardRole } from "@/types/auth";
 import { FileText } from "lucide-react";
 import { StaffShell } from "./shell";
