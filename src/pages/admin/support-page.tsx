@@ -29,6 +29,7 @@ import {
   deleteAdminSupportTicket,
   getAdminSupportTicket,
   getAdminSupportTickets,
+  getAdminSupportTicketSummary,
   rejectAdminPasswordReset,
   replyAdminSupportTicket,
   updateAdminSupportTicket,
@@ -98,6 +99,16 @@ function AdminSupportContent() {
     refetchInterval: 10_000,
     placeholderData: (previousData) => previousData,
   });
+  const invalidateAdminTicketLists = () =>
+    void queryClient.invalidateQueries({
+      queryKey: supportQueryKeys.adminTickets(),
+    });
+  const ticketSummaryQuery = useQuery({
+    queryKey: [...supportQueryKeys.adminTickets(), "summary"],
+    queryFn: getAdminSupportTicketSummary,
+    staleTime: 30_000,
+    refetchInterval: 60_000,
+  });
   const detailQuery = useQuery({
     queryKey: supportQueryKeys.adminTicket(selectedReference),
     queryFn: () => getAdminSupportTicket(selectedReference),
@@ -118,8 +129,7 @@ function AdminSupportContent() {
         queryKey: supportQueryKeys.adminTicket(selectedReference),
       });
       void queryClient.invalidateQueries({
-        queryKey: activeListQueryKey,
-        exact: true,
+        queryKey: supportQueryKeys.adminTickets(),
       });
     },
     onRenew: () => {
@@ -156,10 +166,7 @@ function AdminSupportContent() {
         (current: typeof ticket | undefined) =>
           mergeTicketDetail(current, ticket),
       );
-      void queryClient.invalidateQueries({
-        queryKey: activeListQueryKey,
-        exact: true,
-      });
+      invalidateAdminTicketLists();
       setReply("");
       toast.success("Balasan admin terkirim");
     },
@@ -177,10 +184,7 @@ function AdminSupportContent() {
         supportQueryKeys.adminTicket(selectedReference),
         ticket,
       );
-      void queryClient.invalidateQueries({
-        queryKey: activeListQueryKey,
-        exact: true,
-      });
+      invalidateAdminTicketLists();
       toast.success("Status tiket diperbarui");
     },
     onError: (error) =>
@@ -194,10 +198,7 @@ function AdminSupportContent() {
         supportQueryKeys.adminTicket(selectedReference),
         ticket,
       );
-      void queryClient.invalidateQueries({
-        queryKey: activeListQueryKey,
-        exact: true,
-      });
+      invalidateAdminTicketLists();
       setApproveOpen(false);
       toast.success("Reset password disetujui", {
         description: "Pengguna dapat membuat password baru dari tiketnya.",
@@ -209,10 +210,7 @@ function AdminSupportContent() {
         void queryClient.invalidateQueries({
           queryKey: supportQueryKeys.adminTicket(selectedReference),
         });
-        void queryClient.invalidateQueries({
-          queryKey: activeListQueryKey,
-          exact: true,
-        });
+        invalidateAdminTicketLists();
         toast.info("Tiket sudah berubah", {
           description:
             "Data tiket dimuat ulang karena sudah diproses sebelumnya.",
@@ -257,10 +255,7 @@ function AdminSupportContent() {
         supportQueryKeys.adminTicket(selectedReference),
         ticket,
       );
-      void queryClient.invalidateQueries({
-        queryKey: activeListQueryKey,
-        exact: true,
-      });
+      invalidateAdminTicketLists();
       setApproveOpen(false);
       toast.success("Pengajuan reset password ditolak", {
         description: "Alasan penolakan sudah dikirim ke pengguna.",
@@ -272,10 +267,7 @@ function AdminSupportContent() {
         void queryClient.invalidateQueries({
           queryKey: supportQueryKeys.adminTicket(selectedReference),
         });
-        void queryClient.invalidateQueries({
-          queryKey: activeListQueryKey,
-          exact: true,
-        });
+        invalidateAdminTicketLists();
         toast.info("Tiket sudah berubah", {
           description:
             "Data tiket dimuat ulang karena sudah diproses sebelumnya.",
@@ -305,18 +297,12 @@ function AdminSupportContent() {
       }),
   });
 
-  const stats = useMemo(() => {
-    const tickets = ticketsQuery.data?.tickets ?? [];
-    return {
-      total: ticketsQuery.data?.total ?? 0,
-      waiting: tickets.filter((ticket) => ticket.status === "WAITING_ADMIN")
-        .length,
-      unread: tickets.filter((ticket) => ticket.unread).length,
-      recovery: tickets.filter(
-        (ticket) => ticket.category === "PASSWORD_RECOVERY",
-      ).length,
-    };
-  }, [ticketsQuery.data]);
+  const stats = {
+    total: ticketsQuery.data?.total ?? 0,
+    waiting: ticketSummaryQuery.data?.waiting ?? 0,
+    unread: ticketSummaryQuery.data?.unread ?? 0,
+    recovery: ticketSummaryQuery.data?.recovery ?? 0,
+  };
 
   const completedRecoveryIdentities = useMemo(() => {
     const identities = new Set<string>();

@@ -465,6 +465,7 @@ export function UserSupportCenter() {
                     onValueChange={field.onChange}
                     placeholder="Pilih kategori"
                     options={[
+                      { value: "PASSWORD_RECOVERY", label: "Lupa / reset password" },
                       { value: "TECHNICAL", label: "Kendala teknis" },
                       { value: "ACCOUNT_ACCESS", label: "Akses akun" },
                       { value: "ATTENDANCE", label: "Absensi" },
@@ -534,6 +535,7 @@ export function UserSupportCenter() {
             }}
             placeholder="Cari kode atau judul tiket"
             className="w-full"
+            showAdjustIcon={false}
           />
           <div className="mt-4 min-w-0 max-h-[650px] space-y-2 overflow-x-hidden overflow-y-auto overscroll-auto pr-1">
             {ticketsQuery.isLoading ? <SupportTicketListSkeleton /> : null}

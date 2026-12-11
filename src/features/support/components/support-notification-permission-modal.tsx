@@ -48,7 +48,7 @@ export function SupportNotificationPermissionModal({
       open={open}
       onOpenChange={onOpenChange}
       title="Dapatkan kabar tiket"
-      description="Aktifkan notifikasi agar pembaruan tiket tetap kamu terima di HP atau desktop, termasuk saat halaman tidak sedang dibuka."
+      description="Aktifkan notifikasi agar pembaruan tiket tetap kamu terima di perangkat kamu"
       icon={BellRing}
       className="[&_[data-modal-scroll-area]]:!py-5 sm:!max-w-[640px] sm:[&_[data-modal-scroll-area]]:!py-6"
       footerClassName="!border-t-0 !bg-transparent dark:!bg-transparent"

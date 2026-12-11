@@ -209,6 +209,44 @@ export async function getAdminSupportTickets(params: SupportTicketListParams) {
   );
 }
 
+export async function getAdminSupportTicketSummary() {
+  const pageSize = 25;
+  const firstPage = await getAdminSupportTickets({
+    status: "ALL",
+    limit: pageSize,
+    offset: 0,
+  });
+  const summary = {
+    waiting: 0,
+    unread: 0,
+    recovery: 0,
+  };
+
+  const addPage = (tickets: SupportTicket[]) => {
+    for (const ticket of tickets) {
+      if (ticket.status === "WAITING_ADMIN") summary.waiting += 1;
+      if (ticket.unread) summary.unread += 1;
+      if (ticket.category === "PASSWORD_RECOVERY") summary.recovery += 1;
+    }
+  };
+
+  addPage(firstPage.tickets);
+  let offset = firstPage.tickets.length;
+
+  while (offset < firstPage.total) {
+    const page = await getAdminSupportTickets({
+      status: "ALL",
+      limit: pageSize,
+      offset,
+    });
+    if (page.tickets.length === 0) break;
+    addPage(page.tickets);
+    offset += page.tickets.length;
+  }
+
+  return summary;
+}
+
 export async function getAdminSupportTicket(
   reference: string,
   messageOffset = 0,
