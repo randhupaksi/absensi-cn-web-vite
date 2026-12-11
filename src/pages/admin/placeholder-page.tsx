@@ -1,7 +1,7 @@
 "use client";
 
 import { AdminShell } from "@/features/admin/shell/shell";
-import { EmptyState } from "@/features/admin/dashboard/widgets/empty-state";
+import { EmptyState } from "@/components/ui/empty-state";
 import { FileText } from "lucide-react";
 
 type AdminPlaceholderPageProps = {

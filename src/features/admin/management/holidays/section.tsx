@@ -3,7 +3,7 @@
 import { DeleteConfirmationModal } from "@/components/modals/delete-confirmation-modal";
 import { Badge } from "@/components/ui/badge";
 import { RadixSelectField } from "@/components/ui/radix-select";
-import { EmptyState } from "@/features/admin/dashboard/widgets/empty-state";
+import { EmptyState } from "@/components/ui/empty-state";
 import { SchoolHolidayFormModal } from "@/features/admin/management/holidays/modals";
 import {
   countEffectiveHolidayDays,

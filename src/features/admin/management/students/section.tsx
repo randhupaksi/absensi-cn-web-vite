@@ -2,7 +2,7 @@
 
 import dynamic from "@/lib/dynamic";
 import { formatPersonName } from "@/lib/format-person-name";
-import { EmptyState } from "@/features/admin/dashboard/widgets/empty-state";
+import { EmptyState } from "@/components/ui/empty-state";
 import {
   ActionButtons,
   AddButton,
