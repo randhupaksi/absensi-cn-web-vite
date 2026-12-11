@@ -8,6 +8,12 @@ import {
 } from "@/lib/auth";
 import { reportApiFailure, reportApiSuccess } from "@/lib/system-status-events";
 
+declare module "axios" {
+  interface AxiosRequestConfig {
+    skipGlobalStatusHandling?: boolean;
+  }
+}
+
 export const apiClient = axios.create({
   baseURL: siteConfig.apiBaseUrl,
   timeout: 110_000,
@@ -44,10 +50,11 @@ apiClient.interceptors.request.use((config) => {
 
 apiClient.interceptors.response.use(
   (response) => {
-    reportApiSuccess();
+    if (!response.config.skipGlobalStatusHandling) reportApiSuccess();
     return response;
   },
   (error) => {
+    if (error.config?.skipGlobalStatusHandling) return Promise.reject(error);
     reportApiFailure(error);
     if (axios.isAxiosError(error)) {
       const requestUrl = error.config?.url ?? "";
