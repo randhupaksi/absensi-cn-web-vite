@@ -15,7 +15,7 @@ import {
   AttendanceReviewModal,
   AttendanceProofModal,
 } from "@/features/bk/components/attendance/modals";
-import { EmptyState } from "@/features/admin/dashboard/widgets/empty-state";
+import { EmptyState } from "@/components/ui/empty-state";
 import {
   DataTable,
   DataTableBody,

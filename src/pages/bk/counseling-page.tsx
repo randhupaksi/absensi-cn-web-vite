@@ -12,7 +12,7 @@ import {
   CounselingDetailModal,
   CounselingFormModal,
 } from "@/features/bk/components/counseling/modals";
-import { EmptyState } from "@/features/admin/dashboard/widgets/empty-state";
+import { EmptyState } from "@/components/ui/empty-state";
 import {
   AddButton,
   DataTable,

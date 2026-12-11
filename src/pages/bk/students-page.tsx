@@ -12,7 +12,7 @@ import {
   StudentDetailModal,
   CounselingNoteCreateModal,
 } from "@/features/bk/components/students/modals";
-import { EmptyState } from "@/features/admin/dashboard/widgets/empty-state";
+import { EmptyState } from "@/components/ui/empty-state";
 import {
   DataTable,
   DataTableBody,

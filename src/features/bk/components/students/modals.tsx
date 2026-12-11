@@ -9,7 +9,7 @@ import {
   SubmissionStatusPill,
 } from "@/features/bk/components/common";
 import { ModalContentSkeleton } from "@/components/loading/loading-system";
-import { EmptyState } from "@/features/admin/dashboard/widgets/empty-state";
+import { EmptyState } from "@/components/ui/empty-state";
 import {
   PremiumModal,
   premiumModalActionsClassName,
