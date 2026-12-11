@@ -9,6 +9,7 @@ import {
   type ReportFormat,
 } from "@/features/reports/shared/report-question-ui";
 import { exportStyledExcelReport } from "@/lib/reports/excel-report-kit";
+import { effectiveAttendanceStatus } from "@/features/attendance-correction/format";
 import { applyPdfCreditMetadata } from "@/lib/reports/pdf-metadata";
 import {
   drawReportPdfFooter,
@@ -253,7 +254,7 @@ async function generateStudentHistoryExcel(
       },
       {
         header: "Status",
-        value: (record) => formatStatus(record.status),
+        value: (record) => formatStatus(effectiveAttendanceStatus(record)),
         width: 14,
         kind: "status",
       },
@@ -330,7 +331,7 @@ async function generateStudentHistoryPdf(
     const row = [
       String(index + 1),
       formatFullDate(record.attendance_date),
-      formatStatus(record.status),
+      formatStatus(effectiveAttendanceStatus(record)),
     ];
     if (columns.checkIn) row.push(formatTime(record.check_in_at));
     if (columns.validation) row.push(getValidationLabel(record));
@@ -379,8 +380,9 @@ function getAttendanceRate(stats?: StudentStats) {
 }
 
 function countStatus(attendance: StaffAttendanceRecord[], status: string) {
-  return attendance.filter((record) => record.status.toLowerCase() === status)
-    .length;
+  return attendance.filter(
+    (record) => effectiveAttendanceStatus(record).toLowerCase() === status,
+  ).length;
 }
 
 function getPeriodLabel(attendance: StaffAttendanceRecord[]) {
@@ -389,8 +391,9 @@ function getPeriodLabel(attendance: StaffAttendanceRecord[]) {
 }
 
 function getValidationLabel(record: StaffAttendanceRecord) {
+  if (record.rapor_correction) return "Dikoreksi Walas";
   if (record.verified_at) return "Sudah direview";
-  return record.status.toLowerCase() === "hadir"
+  return effectiveAttendanceStatus(record).toLowerCase() === "hadir"
     ? "Terkirim"
     : "Menunggu review";
 }

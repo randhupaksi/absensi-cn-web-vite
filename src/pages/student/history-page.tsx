@@ -1,6 +1,6 @@
 "use client";
 
-import { EmptyState } from "@/features/admin/dashboard/widgets/empty-state";
+import { EmptyState } from "@/components/ui/empty-state";
 import {
   actionIconButtonClass,
   MobileDataCard,
@@ -22,6 +22,10 @@ import {
   AttendanceStatusChangeNotice,
   hasAttendanceStatusChange,
 } from "@/features/attendance/components/attendance-status-change-notice";
+import {
+  effectiveAttendanceStatus,
+  formatAttendanceStatus,
+} from "@/features/attendance-correction/format";
 import {
   formatStudentDate,
   formatStudentDateTime,
@@ -51,6 +55,7 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { HistoryPageSkeleton } from "@/components/loading/loading-system";
+import { Link } from "react-router-dom";
 
 const statusOptions = [
   { value: "Semua", label: "Semua status" },
@@ -141,7 +146,7 @@ export function StudentHistoryPage() {
       kind: "attendance" as const,
       id: `attendance-${item.id}`,
       date: item.attendance_date,
-      status: item.status,
+      status: effectiveAttendanceStatus(item),
       title: formatStudentDate(item.attendance_date),
       description: item.notes || item.verification_note || "Data absensi siswa",
       record: item,
@@ -198,6 +203,9 @@ export function StudentHistoryPage() {
                   </p>
                 </div>
                 <div className="flex w-full flex-col gap-3 sm:w-auto sm:items-end">
+                  <Link to="/dashboard/student/attendance/corrections" className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 text-sm font-semibold text-emerald-900 hover:bg-emerald-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 dark:border-emerald-900 dark:bg-emerald-950/35 dark:text-emerald-200">
+                    <FileText className="size-4" aria-hidden="true" /> Ajukan koreksi absensi
+                  </Link>
                   <div className="w-full rounded-[1.4rem] border border-slate-200 bg-white/82 px-5 py-4 shadow-[0_18px_44px_rgba(15,23,42,0.06)] sm:w-auto sm:min-w-[220px]">
                     <p className="text-xs font-semibold uppercase tracking-[0.18em] text-emerald-700">
                       Kelas Aktif
@@ -209,13 +217,6 @@ export function StudentHistoryPage() {
                       {history?.profile.school_year_name ?? "-"}
                     </p>
                   </div>
-                  <ExportImportActions
-                    exportAction={{
-                      onClick: () => setReportModalOpen(true),
-                      label: "Export Laporan",
-                      disabled: (history?.attendance.length ?? 0) === 0,
-                    }}
-                  />
                 </div>
               </div>
 
@@ -254,17 +255,27 @@ export function StudentHistoryPage() {
               }
               className="gap-0"
             >
-              <SectionTabSwitch
-                hugContent
-                tabs={[
-                  {
-                    value: "overview",
-                    label: "Ringkasan",
-                    icon: LayoutPanelTop,
-                  },
-                  { value: "history", label: "Histori Absensi", icon: List },
-                ]}
-              />
+              <div className="flex flex-wrap items-center gap-3">
+                <SectionTabSwitch
+                  hugContent
+                  tabs={[
+                    {
+                      value: "overview",
+                      label: "Ringkasan",
+                      icon: LayoutPanelTop,
+                    },
+                    { value: "history", label: "Histori Absensi", icon: List },
+                  ]}
+                />
+                <ExportImportActions
+                  className="ml-auto [&>button]:h-10 [&>button]:flex-none [&>button]:gap-2 [&>button]:rounded-xl [&>button]:px-3 [&>button]:text-xs [&>button>span]:size-7 sm:[&>button]:h-14 sm:[&>button]:rounded-[22px] sm:[&>button]:px-5 sm:[&>button]:text-sm"
+                  exportAction={{
+                    onClick: () => setReportModalOpen(true),
+                    label: "Export Laporan",
+                    disabled: (history?.attendance.length ?? 0) === 0,
+                  }}
+                />
+              </div>
 
               <TabsContent value="overview" className="mt-5">
                 <StudentHistoryOverview
@@ -276,7 +287,7 @@ export function StudentHistoryPage() {
               </TabsContent>
 
               <TabsContent value="history" className="mt-5">
-                <section className="rounded-[2rem] border border-white/82 bg-white/90 p-5 shadow-[0_20px_60px_rgba(15,23,42,0.08)] dark:border-slate-800 dark:bg-slate-900 dark:shadow-none">
+                <section className="rounded-[1.6rem] border border-white/90 bg-[radial-gradient(circle_at_100%_0%,rgba(167,243,208,0.52),transparent_31%),linear-gradient(135deg,#ffffff_0%,#f8fbf8_58%,#edf9f3_100%)] p-4 shadow-[0_18px_48px_rgba(15,23,42,0.08)] dark:border-slate-800 dark:bg-slate-950 dark:bg-none dark:shadow-none sm:rounded-[2rem] sm:p-5">
                   <div className="flex flex-col gap-4 border-b border-slate-200/70 pb-5 dark:border-slate-700 sm:flex-row sm:items-center sm:justify-between">
                     <div>
                       <p className="text-sm font-semibold text-slate-900">
@@ -288,7 +299,7 @@ export function StudentHistoryPage() {
                     </div>
 
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-end">
-                      <div className="mobile-filter-grid sm:flex sm:items-center">
+                      <div className="mobile-filter-grid gap-3 sm:flex sm:items-center">
                         <div className="w-full shrink-0 sm:w-[220px]">
                           <RadixSelectField
                             value={statusFilter}
@@ -626,7 +637,7 @@ function getHistoryValidationLabel(record: StaffAttendanceRecord) {
       ? "Sudah direview walas"
       : "Sudah direview";
   }
-  if (record.status.toLowerCase() === "hadir") return "Terkirim";
+  if (effectiveAttendanceStatus(record).toLowerCase() === "hadir") return "Terkirim";
 
   const [year, month, day] = record.attendance_date.split("-").map(Number);
   if (!year || !month || !day) return "Menunggu";
@@ -640,6 +651,38 @@ function getHistoryValidationLabel(record: StaffAttendanceRecord) {
   );
 
   return attendanceDate < currentDate ? "Terkirim" : "Menunggu";
+}
+
+function RaporAttendanceCorrectionNotice({
+  record,
+  compact = false,
+}: {
+  record: StaffAttendanceRecord;
+  compact?: boolean;
+}) {
+  const correction = record.rapor_correction;
+  if (!correction) return null;
+  const appliedAt = new Date(correction.applied_at);
+  const appliedLabel = Number.isNaN(appliedAt.getTime())
+    ? correction.applied_at
+    : new Intl.DateTimeFormat("id-ID", {
+        dateStyle: "medium",
+        timeStyle: "short",
+        timeZone: "Asia/Jakarta",
+      }).format(appliedAt);
+
+  return (
+    <div className={`${compact ? "mt-1" : "rounded-xl border border-emerald-100 bg-emerald-50/60 p-3 dark:border-emerald-900 dark:bg-emerald-950/25"} text-xs text-emerald-800 dark:text-emerald-200`}>
+      <p className="font-semibold">Dikoreksi Walas · {formatAttendanceStatus(correction.source_status)} → {formatAttendanceStatus(correction.effective_status)}</p>
+      {correction.digital_conflict ? (
+        <p className="mt-1 font-semibold text-amber-700 dark:text-amber-300">
+          Konflik data: absensi digital {formatAttendanceStatus(record.status)};
+          status efektif tetap mengikuti koreksi Walas.
+        </p>
+      ) : null}
+      {!compact ? <p className="mt-1 text-slate-600 dark:text-slate-300">{correction.actor_name ? `${correction.actor_name} · ` : ""}{appliedLabel}</p> : null}
+    </div>
+  );
 }
 
 function HistoryValidationCell({
@@ -679,7 +722,7 @@ function AttendanceRow({
       <div>
         <p className="font-semibold text-slate-950">Absensi Harian</p>
         <p className="mt-1 line-clamp-2 text-slate-500">
-          {record.notes || record.verification_note || "Data absensi siswa"}
+          {record.rapor_correction?.reason || record.notes || record.verification_note || "Data absensi siswa"}
         </p>
       </div>
       <div>
@@ -692,7 +735,8 @@ function AttendanceRow({
       </div>
       <div className="flex items-center">
         <div>
-          <StudentStatusPill status={record.status} />
+          <StudentStatusPill status={effectiveAttendanceStatus(record)} />
+          <RaporAttendanceCorrectionNotice record={record} />
           <AttendanceStatusChangeNotice record={record} compact />
         </div>
       </div>
@@ -727,9 +771,10 @@ function MobileAttendanceCard({
       <MobileDataHeader
         title="Absensi Harian"
         subtitle={formatStudentDate(record.attendance_date)}
-        badge={<StudentStatusPill status={record.status} />}
+        badge={<StudentStatusPill status={effectiveAttendanceStatus(record)} />}
       />
       <div className="mt-4 grid gap-3">
+        <RaporAttendanceCorrectionNotice record={record} />
         <AttendanceStatusChangeNotice record={record} />
         <MobileDataField
           label="Waktu"
@@ -742,7 +787,7 @@ function MobileAttendanceCard({
       </div>
       <MobileDataSection label="Catatan">
         <p className="text-sm leading-6 text-slate-600">
-          {record.notes || record.verification_note || "Data absensi siswa"}
+          {record.rapor_correction?.reason || record.notes || record.verification_note || "Data absensi siswa"}
         </p>
       </MobileDataSection>
       {record.photo_url ? (
@@ -874,7 +919,7 @@ function getMonthlyAttendanceSummary(
       alpha: 0,
     };
     current.total += 1;
-    const status = record.status.toLowerCase();
+    const status = effectiveAttendanceStatus(record).toLowerCase();
     if (status === "hadir") current.present += 1;
     if (status === "izin") current.permission += 1;
     if (status === "sakit") current.sick += 1;

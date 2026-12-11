@@ -32,6 +32,7 @@ import {
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { effectiveAttendanceStatus } from "@/features/attendance-correction/format";
 
 const WalasAbsensiReportModal = dynamic(
   () =>
@@ -142,7 +143,11 @@ export function WalasAttendancePage() {
 
     for (const record of records) {
       if (record.verified_at) reviewed += 1;
-      if (record.status.toLowerCase() === "alfa" && !record.verified_at)
+      if (
+        effectiveAttendanceStatus(record).toLowerCase() === "alfa" &&
+        !record.verified_at &&
+        !record.rapor_correction
+      )
         pending += 1;
     }
 

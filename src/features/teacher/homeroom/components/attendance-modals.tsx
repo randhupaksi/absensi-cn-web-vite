@@ -2,7 +2,7 @@
 
 /* oxlint-disable react/only-export-components -- Attendance modals share public formatters and options with their page composition. */
 
-import { EmptyState } from "@/features/admin/dashboard/widgets/empty-state";
+import { EmptyState } from "@/components/ui/empty-state";
 import { AttendanceLocationEvidence } from "@/features/attendance/components/location-evidence";
 import {
   PremiumModal,

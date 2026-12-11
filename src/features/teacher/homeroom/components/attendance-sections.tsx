@@ -16,7 +16,7 @@ import {
   SearchFilterBar,
   usePagination,
 } from "@/features/admin/management/shared/section-ui";
-import { EmptyState } from "@/features/admin/dashboard/widgets/empty-state";
+import { EmptyState } from "@/components/ui/empty-state";
 import { KpiCard } from "@/features/admin/dashboard/widgets/kpi-card";
 import {
   AttendanceStatusPill,
@@ -39,6 +39,10 @@ import type {
   StaffAttendanceRecord,
   StaffHomeroomAttendanceOverview,
 } from "@/types/staff";
+import {
+  effectiveAttendanceStatus,
+  formatAttendanceStatus,
+} from "@/features/attendance-correction/format";
 import { id as localeID } from "date-fns/locale";
 import {
   ArrowUpRight,
@@ -132,6 +136,49 @@ export function AttendanceHero({
         </div>
       </article>
     </section>
+  );
+}
+
+function AttendanceCorrectionSummary({
+  record,
+}: {
+  record: StaffAttendanceRecord;
+}) {
+  const correction = record.rapor_correction;
+  if (!correction) return null;
+
+  const appliedAt = new Date(correction.applied_at);
+  const appliedAtLabel = Number.isNaN(appliedAt.getTime())
+    ? correction.applied_at
+    : new Intl.DateTimeFormat("id-ID", {
+        dateStyle: "medium",
+        timeStyle: "short",
+        timeZone: "Asia/Jakarta",
+      }).format(appliedAt);
+
+  return (
+    <div className="max-w-[320px] space-y-1 text-xs leading-5">
+      <p className="font-semibold text-emerald-800 dark:text-emerald-200">
+        Dikoreksi Walas · {formatAttendanceStatus(correction.source_status)} →{" "}
+        {formatAttendanceStatus(correction.effective_status)}
+      </p>
+      {correction.digital_conflict ? (
+        <p className="font-semibold text-amber-700 dark:text-amber-300">
+          Konflik data: absensi digital {formatAttendanceStatus(record.status)};
+          rekap tetap memakai status koreksi Walas.
+        </p>
+      ) : null}
+      <p className="text-slate-500">
+        {correction.reason}
+        {correction.source_reference
+          ? ` · Rujukan: ${correction.source_reference}`
+          : ""}
+      </p>
+      <p className="text-slate-400">
+        {correction.actor_name ? `${correction.actor_name} · ` : ""}
+        {appliedAtLabel}
+      </p>
+    </div>
   );
 }
 
@@ -250,11 +297,11 @@ export function AttendanceTableSection({
                       "Siswa",
                       "Absen Masuk",
                       "Status",
-                      "Koreksi",
+                      "Review harian",
                       "Catatan",
                       "Aksi",
                     ]}
-                    centerLabels={["Status", "Koreksi"]}
+                    centerLabels={["Status", "Review harian"]}
                   />
                   <DataTableBody>
                     {pageRecords.map((record, index) => {
@@ -293,7 +340,7 @@ export function AttendanceTableSection({
                           </DataTableCell>
                           <DataTableCell className="text-center">
                             <AttendanceStatusPill
-                              status={record.status}
+                              status={effectiveAttendanceStatus(record)}
                               compact
                             />
                           </DataTableCell>
@@ -304,11 +351,15 @@ export function AttendanceTableSection({
                             />
                           </DataTableCell>
                           <DataTableCell>
-                            <p className="line-clamp-2 max-w-[280px] text-sm leading-6 text-slate-500">
-                              {record.verification_note ||
-                                record.notes ||
-                                "Belum ada catatan"}
-                            </p>
+                            {record.rapor_correction ? (
+                              <AttendanceCorrectionSummary record={record} />
+                            ) : (
+                              <p className="line-clamp-2 max-w-[280px] text-sm leading-6 text-slate-500">
+                                {record.verification_note ||
+                                  record.notes ||
+                                  "Belum ada catatan"}
+                              </p>
+                            )}
                           </DataTableCell>
                           <DataTableCell>
                             <div className="flex items-center justify-center gap-2">
@@ -329,10 +380,12 @@ export function AttendanceTableSection({
                                 size="icon"
                                 className="size-10 rounded-2xl border border-emerald-100 text-emerald-700 transition-colors hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-800"
                                 onClick={() => onOpenReview(record)}
-                                disabled={reviewedByBK}
+                                disabled={reviewedByBK || record.correction_only}
                                 aria-label="Koreksi status absensi"
                                 title={
-                                  reviewedByBK
+                                  record.correction_only
+                                    ? "Koreksi ini hanya berlaku untuk Rapor; absensi harian tidak diubah"
+                                    : reviewedByBK
                                     ? "Sudah dikoreksi BK"
                                     : record.id
                                       ? "Koreksi status absensi"
@@ -371,7 +424,11 @@ export function AttendanceTableSection({
                           </>
                         }
                         subtitle={`${record.nis} - ${record.class_name}`}
-                        badge={<AttendanceStatusPill status={record.status} />}
+                        badge={
+                          <AttendanceStatusPill
+                            status={effectiveAttendanceStatus(record)}
+                          />
+                        }
                       />
                       <div className="mt-4 grid gap-3">
                         <MobileDataField
@@ -393,11 +450,15 @@ export function AttendanceTableSection({
                         />
                       </div>
                       <MobileDataSection label="Catatan">
-                        <p className="text-sm leading-6 text-slate-600">
-                          {record.verification_note ||
-                            record.notes ||
-                            "Belum ada catatan"}
-                        </p>
+                        {record.rapor_correction ? (
+                          <AttendanceCorrectionSummary record={record} />
+                        ) : (
+                          <p className="text-sm leading-6 text-slate-600">
+                            {record.verification_note ||
+                              record.notes ||
+                              "Belum ada catatan"}
+                          </p>
+                        )}
                       </MobileDataSection>
                       <MobileDataFooter>
                         <Button
@@ -417,10 +478,12 @@ export function AttendanceTableSection({
                           size="icon"
                           className="size-10 rounded-2xl border border-emerald-100 text-emerald-700 transition-colors hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-800"
                           onClick={() => onOpenReview(record)}
-                          disabled={reviewedByBK}
+                          disabled={reviewedByBK || record.correction_only}
                           aria-label="Koreksi status absensi"
                           title={
-                            reviewedByBK
+                            record.correction_only
+                              ? "Koreksi ini hanya berlaku untuk Rapor; absensi harian tidak diubah"
+                              : reviewedByBK
                               ? "Sudah dikoreksi BK"
                               : record.id
                                 ? "Koreksi status absensi"
