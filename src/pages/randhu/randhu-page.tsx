@@ -9,6 +9,7 @@ import {
   ChevronRight,
   Code2,
   Database,
+  Globe,
   Layers3,
   Sparkles,
   Terminal,
@@ -166,12 +167,27 @@ export function RandhuPage() {
               nativeButton={false}
               render={
                 <a
+                  href="https://ndhura.com/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                />
+              }
+              className={styles.primaryAction}
+            >
+              <Globe aria-hidden="true" size={17} />
+              Lihat portfolio <ArrowUpRight aria-hidden="true" size={18} />
+            </Button>
+            <Button
+              variant="outline"
+              nativeButton={false}
+              render={
+                <a
                   href="https://id.linkedin.com/in/randhu-paksi-membumi"
                   target="_blank"
                   rel="noreferrer"
                 />
               }
-              className={styles.primaryAction}
+              className={styles.secondaryAction}
             >
               <FaLinkedinIn aria-hidden="true" size={17} />
               LinkedIn profile <ArrowUpRight aria-hidden="true" size={18} />
