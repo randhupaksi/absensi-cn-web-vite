@@ -33,12 +33,12 @@ export function EmptyState({
   return (
     <div
       className={cn(
-        "flex min-w-0 flex-col items-center justify-center rounded-[30px] border border-solid border-slate-200/80 bg-white text-center dark:border-slate-700 dark:bg-slate-900",
+        "flex min-w-0 flex-col items-center justify-center rounded-2xl border border-solid border-slate-200/80 bg-white text-center dark:border-slate-700 dark:bg-slate-900",
         compact
-          ? "min-h-44 gap-3 p-5"
+          ? "min-h-36 gap-2.5 p-4"
           : size === "section"
-            ? "min-h-64 gap-4 p-5 sm:min-h-72 sm:p-7"
-            : "min-h-[20rem] gap-5 p-6 sm:min-h-[24rem] sm:p-10",
+            ? "min-h-48 gap-3 p-4 sm:min-h-56 sm:p-5"
+            : "min-h-56 gap-4 p-5 sm:min-h-64 sm:p-6",
         className,
       )}
     >
@@ -46,24 +46,20 @@ export function EmptyState({
         aria-hidden="true"
         className={cn(
           "flex shrink-0 items-center justify-center rounded-full",
-          compact ? "size-12" : size === "section" ? "size-14" : "size-16",
+          compact ? "size-10" : "size-12",
           iconTone,
         )}
       >
-        <Icon className={compact ? "size-5" : "size-6"} />
+        <Icon className={compact ? "size-4" : "size-5"} />
       </div>
       <div
         role={role}
-        className={cn("min-w-0 space-y-2", !compact && "max-w-2xl")}
+        className={cn("min-w-0 space-y-1.5", !compact && "max-w-2xl")}
       >
         <p
           className={cn(
             "font-semibold tracking-tight text-slate-900 dark:text-slate-100",
-            compact
-              ? "text-sm"
-              : size === "section"
-                ? "text-base sm:text-lg"
-                : "text-lg sm:text-xl",
+            compact ? "text-sm" : "text-base sm:text-lg",
           )}
         >
           {title}
@@ -72,11 +68,7 @@ export function EmptyState({
           <p
             className={cn(
               "mx-auto text-sm leading-6 text-slate-600 dark:text-slate-300",
-              compact
-                ? "max-w-sm"
-                : size === "section"
-                  ? "max-w-xl"
-                  : "max-w-xl sm:text-base sm:leading-7",
+              compact ? "max-w-sm" : "max-w-xl",
             )}
           >
             {description}

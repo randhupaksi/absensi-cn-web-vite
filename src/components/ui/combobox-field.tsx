@@ -121,6 +121,7 @@ export function ComboboxField({
 
       <PopoverContent
         data-combobox-content
+        initialFocus={(openType) => openType === "keyboard"}
         align="start"
         sideOffset={8}
         className={cn(
@@ -178,7 +179,7 @@ export function ComboboxField({
                     setSearchQuery("");
                     setHighlightedValue("");
                   }}
-                className="rounded-[1rem] border border-transparent py-2.5 transition-[background-color,border-color,box-shadow,color] hover:border-emerald-200 hover:bg-emerald-100 hover:text-emerald-950 hover:shadow-[0_8px_18px_rgba(16,185,129,0.16)] data-selected:border-emerald-200 data-selected:bg-emerald-100 data-selected:text-emerald-950 data-selected:shadow-[0_8px_18px_rgba(16,185,129,0.16)] data-[checked=true]:border-emerald-200 data-[checked=true]:bg-emerald-100 data-[checked=true]:text-emerald-950 data-[checked=true]:shadow-[inset_0_0_0_1px_rgba(16,185,129,0.08)] dark:hover:border-emerald-700 dark:hover:bg-emerald-950/70 dark:hover:text-emerald-100 dark:hover:shadow-none dark:data-selected:border-emerald-700 dark:data-selected:bg-emerald-950/70 dark:data-selected:text-emerald-100 dark:data-selected:shadow-none dark:data-[checked=true]:border-emerald-700 dark:data-[checked=true]:bg-emerald-950/70 dark:data-[checked=true]:text-emerald-100 dark:data-[checked=true]:shadow-none"
+                  className="rounded-[1rem] border border-transparent py-2.5 transition-[background-color,border-color,box-shadow,color] hover:border-emerald-200 hover:bg-emerald-100 hover:text-emerald-950 hover:shadow-[0_8px_18px_rgba(16,185,129,0.16)] data-selected:border-emerald-200 data-selected:bg-emerald-100 data-selected:text-emerald-950 data-selected:shadow-[0_8px_18px_rgba(16,185,129,0.16)] data-[checked=true]:border-emerald-200 data-[checked=true]:bg-emerald-100 data-[checked=true]:text-emerald-950 data-[checked=true]:shadow-[inset_0_0_0_1px_rgba(16,185,129,0.08)] dark:hover:border-emerald-700 dark:hover:bg-emerald-950/70 dark:hover:text-emerald-100 dark:hover:shadow-none dark:data-selected:border-emerald-700 dark:data-selected:bg-emerald-950/70 dark:data-selected:text-emerald-100 dark:data-selected:shadow-none dark:data-[checked=true]:border-emerald-700 dark:data-[checked=true]:bg-emerald-950/70 dark:data-[checked=true]:text-emerald-100 dark:data-[checked=true]:shadow-none"
                 >
                   <div className="w-0 min-w-0 flex-1">
                     <p className="truncate font-medium text-slate-700 dark:text-slate-100 group-hover/command-item:text-emerald-950 group-data-selected/command-item:text-emerald-950 group-data-[checked=true]/command-item:text-emerald-950 dark:group-hover/command-item:text-emerald-100 dark:group-data-selected/command-item:text-emerald-100 dark:group-data-[checked=true]/command-item:text-emerald-100">
