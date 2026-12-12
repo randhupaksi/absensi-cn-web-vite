@@ -16,8 +16,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { RadixSelectField } from "@/components/ui/radix-select";
 import {
   FormField,
-  formControlPressClassName,
-  formControlSurfaceClassName,
+  formTextareaFieldClassName,
   formSelectTriggerClassName,
 } from "@/components/ui/form-field";
 import { Badge } from "@/components/ui/badge";
@@ -544,7 +543,17 @@ function AnnouncementDraftModal({
     >
       <div className="grid gap-5">
         <div className="grid gap-5 sm:grid-cols-2">
-          <FormField label="Judul" className="sm:col-span-2"><Input className={`h-12 sm:h-14 ${formControlSurfaceClassName} ${formControlPressClassName}`} maxLength={160} value={form.title} onChange={(event) => setForm((current) => ({ ...current, title: event.target.value }))} placeholder="Contoh: Pembaruan fitur absensi" /></FormField>
+          <FormField label="Judul" className="sm:col-span-2">
+            <Input
+              className="h-12 sm:h-14"
+              maxLength={160}
+              value={form.title}
+              onChange={(event) =>
+                setForm((current) => ({ ...current, title: event.target.value }))
+              }
+              placeholder="Contoh: Pembaruan fitur absensi"
+            />
+          </FormField>
           <FormField label="Target audiens"><RadixSelectField triggerClassName={formSelectTriggerClassName} value={form.audience} onValueChange={(value) => setForm((current) => ({ ...current, audience: value as FormState["audience"] }))} placeholder="Pilih target" options={[{ value: "STUDENT", label: "Siswa" }, { value: "TEACHER", label: "Guru" }, { value: "BOTH", label: "Siswa dan guru" }]} /></FormField>
           <FormField label="Kategori"><RadixSelectField triggerClassName={formSelectTriggerClassName} value={form.category} onValueChange={(value) => setForm((current) => ({ ...current, category: value as AnnouncementCategory }))} placeholder="Pilih kategori" options={[{ value: "SCHOOL_INFO", label: "Info sekolah" }, { value: "FEATURE_UPDATE", label: "Pembaruan fitur" }]} /></FormField>
           <FormField label="Pop-up per akun"><RadixSelectField triggerClassName={formSelectTriggerClassName} value={form.popupLimit} onValueChange={(value) => setForm((current) => ({ ...current, popupLimit: value }))} placeholder="Pilih frekuensi" options={[{ value: "0", label: "Mati" }, ...Array.from({ length: 10 }, (_, index) => ({ value: String(index + 1), label: `${index + 1} kali` }))]} /></FormField>
@@ -553,7 +562,22 @@ function AnnouncementDraftModal({
             <AnnouncementDateTimeField label="Mulai tayang (WIB)" value={form.startsAt} onChange={(startsAt) => setForm((current) => ({ ...current, startsAt }))} />
             <AnnouncementDateTimeField label="Akhir tayang (WIB)" value={form.endsAt} onChange={(endsAt) => setForm((current) => ({ ...current, endsAt }))} />
           </> : form.validityMode === "PERMANENT" ? <p className="sm:col-span-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-sm leading-6 text-emerald-800 dark:border-emerald-900/70 dark:bg-emerald-950/30 dark:text-emerald-200">Pengumuman mulai berlaku saat diterbitkan dan tidak memiliki tanggal akhir.</p> : null}
-          <FormField label="Isi pesan" hint="Teks biasa. Jangan masukkan data pribadi atau kredensial." className="sm:col-span-2"><Textarea className={`min-h-36 px-4 py-4 ${formControlSurfaceClassName} ${formControlPressClassName}`} maxLength={4000} rows={6} value={form.body} onChange={(event) => setForm((current) => ({ ...current, body: event.target.value }))} placeholder="Tulis isi pengumuman yang ingin disampaikan…" /></FormField>
+          <FormField
+            label="Isi pesan"
+            hint="Teks biasa. Jangan masukkan data pribadi atau kredensial."
+            className="sm:col-span-2"
+          >
+            <Textarea
+              className={formTextareaFieldClassName}
+              maxLength={4000}
+              rows={6}
+              value={form.body}
+              onChange={(event) =>
+                setForm((current) => ({ ...current, body: event.target.value }))
+              }
+              placeholder="Tulis isi pengumuman yang ingin disampaikan…"
+            />
+          </FormField>
         </div>
         {formError ? <p ref={formErrorRef} role="alert" className="scroll-m-6 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800 dark:border-rose-900 dark:bg-rose-950/50 dark:text-rose-200">{formError}</p> : null}
       </div>

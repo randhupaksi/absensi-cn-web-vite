@@ -11,7 +11,7 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          "bg-primary text-primary-foreground shadow-[0_10px_22px_color-mix(in_oklab,var(--primary)_28%,transparent)] hover:-translate-y-px hover:bg-primary/90 hover:shadow-[0_14px_28px_color-mix(in_oklab,var(--primary)_34%,transparent)] active:bg-primary",
+          "bg-emerald-600 text-white shadow-[0_10px_22px_rgba(16,185,129,0.2)] hover:-translate-y-px hover:bg-emerald-700 hover:shadow-[0_14px_28px_rgba(16,185,129,0.26)] active:bg-emerald-800 dark:bg-emerald-600 dark:text-white dark:hover:bg-emerald-700 dark:hover:shadow-[0_14px_28px_rgba(16,185,129,0.18)] dark:active:bg-emerald-800",
         success:
           "bg-emerald-700 text-white shadow-[0_10px_22px_rgba(16,185,129,0.22)] hover:-translate-y-px hover:bg-emerald-800 hover:shadow-[0_14px_28px_rgba(16,185,129,0.28)] active:bg-emerald-900 dark:bg-emerald-700 dark:text-white dark:shadow-none dark:hover:bg-emerald-800 dark:hover:shadow-[0_14px_28px_rgba(16,185,129,0.2)] dark:active:bg-emerald-900",
         outline:
