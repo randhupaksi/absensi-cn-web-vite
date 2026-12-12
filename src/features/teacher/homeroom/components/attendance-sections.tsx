@@ -384,7 +384,7 @@ export function AttendanceTableSection({
                                 aria-label="Koreksi status absensi"
                                 title={
                                   record.correction_only
-                                    ? "Koreksi ini hanya berlaku untuk Rapor; absensi harian tidak diubah"
+                                    ? "Koreksi lama ini belum mengubah catatan absensi harian"
                                     : reviewedByBK
                                     ? "Sudah dikoreksi BK"
                                     : record.id
@@ -482,7 +482,7 @@ export function AttendanceTableSection({
                           aria-label="Koreksi status absensi"
                           title={
                             record.correction_only
-                              ? "Koreksi ini hanya berlaku untuk Rapor; absensi harian tidak diubah"
+                              ? "Koreksi lama ini belum mengubah catatan absensi harian"
                               : reviewedByBK
                               ? "Sudah dikoreksi BK"
                               : record.id

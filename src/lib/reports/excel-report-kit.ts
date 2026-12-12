@@ -1,4 +1,3 @@
-import { createStyledXlsx } from "@/lib/reports/light-xlsx-writer";
 import { downloadBlob } from "@/lib/download-file";
 
 export type ExcelReportValue =
@@ -51,6 +50,7 @@ const MIME_XLSX =
 export async function exportStyledExcelReport<Row, AdditionalSheetRow = Row>(
   definition: ExcelReportDefinition<Row, AdditionalSheetRow>,
 ) {
+  const { createStyledXlsx } = await import("@/lib/reports/light-xlsx-writer");
   const buffer = createStyledXlsx(definition);
   const blob = new Blob([buffer], { type: MIME_XLSX });
   downloadBlob(blob, ensureExtension(definition.filename, ".xlsx"));

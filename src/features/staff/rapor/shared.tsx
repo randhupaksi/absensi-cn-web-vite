@@ -227,7 +227,7 @@ export function reportStatusLabel(status: string) {
     fallback_pagi_absensi_rombel_tidak_cocok: "Rombel sumber berbeda",
     override_sesi: "Koreksi sesi mapel",
     absensi_harian: "Absensi harian",
-    koreksi_rapor: "Koreksi khusus rapor",
+    koreksi_rapor: "Koreksi Walas melalui Rapor",
     absensi_rombel_tidak_cocok: "Rombel catatan tidak cocok",
     sesi_belum_divalidasi: "Sesi belum divalidasi",
     dibatalkan: "Dibatalkan",

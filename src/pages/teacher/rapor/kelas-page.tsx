@@ -795,7 +795,7 @@ function DayDetail({ day, onCorrect }: { day: RaporClassDay; onCorrect: () => vo
       {day.digital_conflict && (
         <p className="mt-2 flex items-center gap-1.5 text-xs font-semibold text-amber-800 dark:text-amber-200">
           <AlertTriangle className="size-3.5" aria-hidden="true" /> Catatan
-          absensi harian berbeda dari koreksi Rapor. Rekap menghitung status koreksi saja; catatan asli tidak diubah.
+          Koreksi lama ini berbeda dari status absensi harian. Rapor menampilkan hasil koreksi; status harian lama belum diselaraskan.
         </p>
       )}
     </div>
