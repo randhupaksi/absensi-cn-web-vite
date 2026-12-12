@@ -1,5 +1,4 @@
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { MessageComposer } from "@/components/chat/message-composer";
 import {
   correctionTicketStatusBadgeClassName,
   formatCorrectionTicketStatus,
@@ -9,7 +8,7 @@ import type {
   AttendanceCorrectionComment,
   AttendanceCorrectionTicketDetail,
 } from "@/types/attendance-correction";
-import { LoaderCircle, MessageSquareText, SendHorizontal } from "lucide-react";
+import { LoaderCircle, MessageSquareText } from "lucide-react";
 import { useState } from "react";
 
 function formatMessageTime(value: string) {
@@ -35,6 +34,17 @@ export function CorrectionConversation({
 }) {
   const [message, setMessage] = useState("");
   const pending = detail.ticket.pending_items;
+
+  async function sendMessage() {
+    const trimmed = message.trim();
+    if (!trimmed || isSending) return;
+    try {
+      await onSend(trimmed);
+      setMessage("");
+    } catch {
+      // Keep the draft visible so a short message can be retried.
+    }
+  }
 
   return (
     <section className="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-950">
@@ -89,16 +99,9 @@ export function CorrectionConversation({
 
       <form
         className="border-t border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-950 sm:p-5"
-        onSubmit={async (event) => {
+        onSubmit={(event) => {
           event.preventDefault();
-          const trimmed = message.trim();
-          if (!trimmed || isSending) return;
-          try {
-            await onSend(trimmed);
-            setMessage("");
-          } catch {
-            // Keep the draft visible so a short message can be retried.
-          }
+          void sendMessage();
         }}
       >
         <label
@@ -107,41 +110,16 @@ export function CorrectionConversation({
         >
           Pesan klarifikasi
         </label>
-        <div className="flex min-w-0 items-center gap-2">
-          <Input
-            id="correction-message"
-            value={message}
-            onChange={(event) => setMessage(event.target.value)}
-            maxLength={500}
-            aria-label="Pesan klarifikasi"
-            placeholder="Tulis klarifikasi singkat…"
-            className="h-14 min-w-0 rounded-[1.25rem] border-slate-200 bg-slate-50 pr-3 dark:border-slate-700 dark:bg-slate-900"
-            onKeyDown={(event) => {
-              if (event.key === "Enter" && !event.nativeEvent.isComposing) {
-                event.preventDefault();
-                event.currentTarget.form?.requestSubmit();
-              }
-            }}
-          />
-          <Button
-            type="submit"
-            variant="success"
-            size="icon"
-            aria-label="Kirim pesan"
-            disabled={isSending || message.trim().length === 0}
-            className="size-11 shrink-0 rounded-xl"
-          >
-            {isSending ? (
-              <LoaderCircle className="animate-spin" aria-hidden="true" />
-            ) : (
-              <SendHorizontal aria-hidden="true" />
-            )}
-          </Button>
-        </div>
-        <p className="mt-1.5 px-1 text-[11px] text-slate-500">
-          Maksimal 500 karakter. Jangan kirim informasi kesehatan yang tidak
-          diperlukan.
-        </p>
+        <MessageComposer
+          value={message}
+          onChange={setMessage}
+          onSubmit={() => void sendMessage()}
+          isSubmitting={isSending}
+          placeholder="Tulis klarifikasi singkat…"
+          maxLength={500}
+          ariaLabel="Pesan klarifikasi"
+          submitLabel="Kirim pesan"
+        />
       </form>
     </section>
   );

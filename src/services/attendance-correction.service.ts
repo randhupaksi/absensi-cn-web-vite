@@ -1,4 +1,4 @@
-import { getUserErrorMessage } from "@/lib/user-error-message";
+import { getUserErrorDetails, getUserErrorMessage } from "@/lib/user-error-message";
 import { apiClient } from "@/services/api/client";
 import type {
   AttendanceCorrectionCandidatesResponse,
@@ -8,6 +8,26 @@ import type {
 } from "@/types/attendance-correction";
 
 type ApiEnvelope<T> = { success: boolean; message: string; data: T };
+
+export class TeacherAttendanceCorrectionRequestLookupError extends Error {
+  constructor(
+    message: string,
+    readonly status?: number,
+  ) {
+    super(message);
+    this.name = "TeacherAttendanceCorrectionRequestLookupError";
+  }
+}
+
+export class TeacherAttendanceCorrectionDecisionError extends Error {
+  constructor(
+    message: string,
+    readonly status?: number,
+  ) {
+    super(message);
+    this.name = "TeacherAttendanceCorrectionDecisionError";
+  }
+}
 
 function errorMessage(error: unknown, audience: "student" | "staff") {
   return getUserErrorMessage(error, audience);
@@ -108,7 +128,11 @@ export async function getTeacherAttendanceCorrectionRequest(id: string) {
     );
     return response.data.data;
   } catch (error) {
-    throw new Error(errorMessage(error, "staff"));
+    const details = getUserErrorDetails(error, "staff");
+    throw new TeacherAttendanceCorrectionRequestLookupError(
+      details.message,
+      details.status,
+    );
   }
 }
 
@@ -147,7 +171,11 @@ export async function decideTeacherAttendanceCorrectionRequest(
     );
     return response.data.data;
   } catch (error) {
-    throw new Error(errorMessage(error, "staff"));
+    const details = getUserErrorDetails(error, "staff");
+    throw new TeacherAttendanceCorrectionDecisionError(
+      details.message,
+      details.status,
+    );
   }
 }
 

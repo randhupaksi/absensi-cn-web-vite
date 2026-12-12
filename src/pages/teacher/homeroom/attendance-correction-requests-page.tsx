@@ -1,5 +1,6 @@
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { EmptyState } from "@/components/ui/empty-state";
+import { formControlPressClassName, formControlSurfaceClassName } from "@/components/ui/form-field";
 import { RadixSelectField } from "@/components/ui/radix-select";
 import { Textarea } from "@/components/ui/textarea";
 import { WalasShell } from "@/features/staff/components/homeroom-shell";
@@ -15,9 +16,11 @@ import {
 } from "@/features/attendance-correction/format";
 import {
   addTeacherAttendanceCorrectionComment,
+  TeacherAttendanceCorrectionDecisionError,
   decideTeacherAttendanceCorrectionRequest,
   getTeacherAttendanceCorrectionRequest,
   getTeacherAttendanceCorrectionRequests,
+  TeacherAttendanceCorrectionRequestLookupError,
 } from "@/services/attendance-correction.service";
 import type {
   AttendanceCorrectionTicketDetail,
@@ -25,12 +28,26 @@ import type {
   AttendanceCorrectionTicketSummary,
 } from "@/types/attendance-correction";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertCircle, ArrowRight, BadgeCheck, Check, Clock3, FileClock, LoaderCircle, ShieldAlert } from "lucide-react";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  AlertCircle,
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
+  ArrowRightLeft,
+  BadgeCheck,
+  Check,
+  Clock3,
+  Eye,
+  FileClock,
+  FileSearch,
+  ListFilter,
+  LoaderCircle,
+  ShieldAlert,
+} from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 
-type ReviewMode = "manual" | "quick" | "all" | "reject";
 const EMPTY_TICKETS: AttendanceCorrectionTicketSummary[] = [];
 
 function formatDate(value: string) {
@@ -38,18 +55,34 @@ function formatDate(value: string) {
   return Number.isNaN(date.getTime()) ? value : new Intl.DateTimeFormat("id-ID", { dateStyle: "full", timeZone: "Asia/Jakarta" }).format(date);
 }
 
+function decisionSnapshot(detail: AttendanceCorrectionTicketDetail) {
+  return JSON.stringify({
+    version: detail.ticket.version,
+    items: [...detail.items]
+      .sort((left, right) => left.id.localeCompare(right.id))
+      .map(({ id, state, source_status, effective_status, requested_status }) => ({
+        id, state, source_status, effective_status, requested_status,
+      })),
+  });
+}
+
 export function WalasAttendanceCorrectionRequestsPage() {
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
   const [statusFilter, setStatusFilter] = useState("");
-  const [mode, setMode] = useState<ReviewMode>("manual");
-  const [selectedApprovals, setSelectedApprovals] = useState<string[]>([]);
-  const [selectedRejections, setSelectedRejections] = useState<string[]>([]);
-  const [quickSelectedIDs, setQuickSelectedIDs] = useState<string[]>([]);
-  const [approveCount, setApproveCount] = useState(0);
+  const [selectedItemIDs, setSelectedItemIDs] = useState<string[]>([]);
+  const [showRejectionReason, setShowRejectionReason] = useState(false);
   const [rejectionReason, setRejectionReason] = useState("");
-  const [preview, setPreview] = useState<{ approve: string[]; reject: string[] } | null>(null);
+  const [preview, setPreview] = useState<string[] | null>(null);
+  const [previewSnapshot, setPreviewSnapshot] = useState<string | null>(null);
+  const [isCheckingFreshness, setIsCheckingFreshness] = useState(false);
+  const [decisionConflictMessage, setDecisionConflictMessage] = useState<string | null>(null);
+  const [unavailableRequest, setUnavailableRequest] = useState(false);
+  const rejectionTriggerRef = useRef<HTMLButtonElement>(null);
+  const rejectionHeadingRef = useRef<HTMLHeadingElement>(null);
+  const wasRejectionOpenRef = useRef(false);
   const activeID = searchParams.get("request_id") ?? "";
+  const activeIDRef = useRef(activeID);
   const listQuery = useQuery({
     queryKey: ["teacher-attendance-correction-requests", statusFilter],
     queryFn: () => getTeacherAttendanceCorrectionRequests(statusFilter),
@@ -77,23 +110,47 @@ export function WalasAttendanceCorrectionRequestsPage() {
     queryKey: ["teacher-attendance-correction-request", activeID],
     queryFn: () => getTeacherAttendanceCorrectionRequest(activeID),
     enabled: Boolean(activeID),
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
+    retry: (failureCount, error) => {
+      if (isUnavailableRequestError(error)) return false;
+      return failureCount < 3;
+    },
   });
+  const showUnavailableRequest = unavailableRequest || (
+    detailQuery.isError && isUnavailableRequestError(detailQuery.error)
+  );
   const detail = detailQuery.data;
   const pendingItems = useMemo(() => detail?.items.filter((item) => item.state === "menunggu") ?? [], [detail?.items]);
   const pendingCount = pendingItems.length;
   const pendingSignature = pendingItems.map((item) => item.id).join("|");
+  const hasAutomaticAlphaReview = pendingItems.some((item) => item.source_kind === "alfa_otomatis");
 
   useEffect(() => {
-    if (!activeID && tickets.length > 0) {
-      const first = tickets.find((ticket) => ticket.pending_items > 0) ?? tickets[0];
-      setSearchParams((current) => { const next = new URLSearchParams(current); next.set("request_id", first.id); return next; }, { replace: true });
-    }
-  }, [activeID, setSearchParams, tickets]);
+    if (!activeID || !detailQuery.isError || !isUnavailableRequestError(detailQuery.error)) return;
+    setUnavailableRequest(true);
+    setSearchParams((current) => {
+      if (current.get("request_id") !== activeID) return current;
+      const next = new URLSearchParams(current);
+      next.delete("request_id");
+      return next;
+    }, { replace: true });
+  }, [activeID, detailQuery.error, detailQuery.isError, setSearchParams]);
 
   useEffect(() => {
-    setMode("manual"); setSelectedApprovals([]); setSelectedRejections([]); setQuickSelectedIDs([]); setPreview(null); setRejectionReason("");
-    setApproveCount(pendingCount);
-  }, [activeID, pendingCount, pendingSignature]);
+    activeIDRef.current = activeID;
+    setSelectedItemIDs([]); setShowRejectionReason(false); setPreview(null); setPreviewSnapshot(null); setRejectionReason("");
+  }, [activeID, pendingSignature]);
+
+  useEffect(() => {
+    setDecisionConflictMessage(null);
+  }, [activeID]);
+
+  useEffect(() => {
+    if (showRejectionReason) rejectionHeadingRef.current?.focus();
+    else if (wasRejectionOpenRef.current) rejectionTriggerRef.current?.focus();
+    wasRejectionOpenRef.current = showRejectionReason;
+  }, [showRejectionReason]);
 
   const commentMutation = useMutation({
     mutationFn: ({ id, body }: { id: string; body: string }) => addTeacherAttendanceCorrectionComment(id, { request_key: crypto.randomUUID(), body }),
@@ -108,54 +165,99 @@ export function WalasAttendanceCorrectionRequestsPage() {
     onSuccess: async (updated) => {
       queryClient.setQueryData(["teacher-attendance-correction-request", updated.ticket.id], updated);
       await queryClient.invalidateQueries({ queryKey: ["teacher-attendance-correction-requests"] });
-      setMode("manual"); setPreview(null); setSelectedApprovals([]); setSelectedRejections([]); setQuickSelectedIDs([]); setRejectionReason("");
-      setApproveCount(updated.ticket.pending_items);
+      setSelectedItemIDs([]); setShowRejectionReason(false); setPreview(null); setPreviewSnapshot(null); setRejectionReason(""); setDecisionConflictMessage(null);
       toast.success("Keputusan tanggal tersimpan.");
     },
-    onError: (error: Error) => { setPreview(null); toast.error(error.message); void detailQuery.refetch(); void listQuery.refetch(); },
+    onError: async (error: Error) => {
+      setPreview(null);
+      setPreviewSnapshot(null);
+      if (error instanceof TeacherAttendanceCorrectionDecisionError && error.status === 409) {
+        setSelectedItemIDs([]);
+        const [detailResult] = await Promise.all([detailQuery.refetch(), listQuery.refetch()]);
+        const refreshed = detailResult.isSuccess && Boolean(detailResult.data);
+        const message = refreshed
+          ? "Data pengajuan atau absensi berubah saat ditinjau. Keputusan belum tersimpan; detail terbaru sudah dimuat. Periksa kembali tanggal yang masih menunggu sebelum memutuskan."
+          : "Data pengajuan atau absensi berubah saat ditinjau. Keputusan belum tersimpan dan detail terbaru belum berhasil dimuat. Muat ulang detail sebelum melanjutkan.";
+        setDecisionConflictMessage(message);
+        toast.error(refreshed ? "Keputusan belum disimpan. Periksa detail terbaru." : "Keputusan belum disimpan. Detail terbaru gagal dimuat.");
+        return;
+      }
+      toast.error(error.message);
+      void detailQuery.refetch();
+      void listQuery.refetch();
+    },
   });
 
-  const quickSelectionMode = approveCount <= pendingCount / 2 ? "approve" : "exclude";
-  const quickRequiredPicks = quickSelectionMode === "approve" ? approveCount : pendingCount - approveCount;
-  const approveIDs = useMemo(() => {
-    if (mode === "all") return pendingItems.map((item) => item.id);
-    if (mode === "quick") {
-      if (quickSelectionMode === "approve") return pendingItems.filter((item) => quickSelectedIDs.includes(item.id)).map((item) => item.id);
-      return pendingItems.filter((item) => !quickSelectedIDs.includes(item.id)).map((item) => item.id);
-    }
-    if (mode === "manual") return selectedApprovals.filter((id) => pendingItems.some((item) => item.id === id));
-    return [];
-  }, [mode, pendingItems, quickSelectedIDs, quickSelectionMode, selectedApprovals]);
-  const rejectIDs = mode === "reject" ? selectedRejections.filter((id) => pendingItems.some((item) => item.id === id)) : [];
-  const quickSelectionValid = mode !== "quick" || (approveCount >= 0 && approveCount <= pendingCount && quickSelectedIDs.length === quickRequiredPicks);
-  const canPreview = pendingItems.length > 0 && quickSelectionValid && (mode === "reject" ? rejectIDs.length > 0 && rejectionReason.trim().length >= 3 : approveIDs.length > 0);
+  const selectedPendingIDs = useMemo(
+    () => selectedItemIDs.filter((id) => pendingItems.some((item) => item.id === id)),
+    [pendingItems, selectedItemIDs],
+  );
+  const allPendingSelected = pendingCount > 0 && selectedPendingIDs.length === pendingCount;
+  const canApprove = selectedPendingIDs.length > 0;
+  const canReject = pendingCount > 0 && rejectionReason.trim().length >= 3;
+  const isDecisionBusy = decisionMutation.isPending || isCheckingFreshness;
 
   function setActive(id: string) {
+    activeIDRef.current = id;
+    setUnavailableRequest(false);
+    setDecisionConflictMessage(null);
     setSearchParams((current) => { const next = new URLSearchParams(current); next.set("request_id", id); return next; });
+  }
+
+  function scrollToTicketList() {
+    document.getElementById("teacher-correction-ticket-list")?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
   function toggle(values: string[], setValues: (next: string[]) => void, id: string) {
     setValues(values.includes(id) ? values.filter((value) => value !== id) : [...values, id]);
   }
 
-  function selectMode(nextMode: ReviewMode) {
-    setMode(nextMode); setPreview(null); setSelectedApprovals([]); setSelectedRejections([]); setQuickSelectedIDs([]);
-    if (nextMode === "quick") setApproveCount(0);
-    if (nextMode === "all") setApproveCount(pendingCount);
-  }
-
-  function changeApproveCount(value: number) {
-    const next = Math.max(0, Math.min(pendingCount, Number.isFinite(value) ? value : 0));
-    if (next !== approveCount) {
-      setApproveCount(next);
-      setQuickSelectedIDs([]);
+  async function submitDecision(
+    target: AttendanceCorrectionTicketDetail,
+    approve: string[],
+    reject: string[],
+    reviewedSnapshot = decisionSnapshot(target),
+  ) {
+    if (isCheckingFreshness || decisionMutation.isPending) return;
+    const targetID = target.ticket.id;
+    setIsCheckingFreshness(true);
+    try {
+      const latest = await queryClient.fetchQuery({
+        queryKey: ["teacher-attendance-correction-request", targetID],
+        queryFn: () => getTeacherAttendanceCorrectionRequest(targetID),
+        staleTime: 0,
+        retry: false,
+      });
+      if (activeIDRef.current !== targetID) return;
+      const latestPendingIDs = new Set(latest.items.filter((item) => item.state === "menunggu").map((item) => item.id));
+      const selectedIDs = [...approve, ...reject];
+      if (decisionSnapshot(latest) !== reviewedSnapshot || selectedIDs.some((id) => !latestPendingIDs.has(id))) {
+        setSelectedItemIDs([]);
+        setPreview(null);
+        setPreviewSnapshot(null);
+        await listQuery.refetch();
+        const message = "Tiket berubah sejak terakhir ditinjau. Detail terbaru sudah dimuat; periksa kembali tanggal yang masih menunggu sebelum mengirim keputusan.";
+        setDecisionConflictMessage(message);
+        toast.info("Tiket diperbarui. Periksa detail terbaru sebelum melanjutkan.");
+        return;
+      }
+      setDecisionConflictMessage(null);
+      decisionMutation.mutate({ detail: latest, approve, reject });
+    } catch {
+      if (activeIDRef.current !== targetID) return;
+      setSelectedItemIDs([]);
       setPreview(null);
+      setPreviewSnapshot(null);
+      setDecisionConflictMessage("Detail terbaru belum berhasil dimuat. Keputusan belum dikirim; muat ulang detail sebelum melanjutkan.");
+      toast.error("Keputusan belum dikirim karena detail terbaru tidak dapat dimuat.");
+    } finally {
+      setIsCheckingFreshness(false);
     }
   }
 
   function commitPreview() {
     if (!detail || !preview) return;
-    decisionMutation.mutate({ detail, approve: preview.approve, reject: preview.reject });
+    void submitDecision(detail, preview, [], previewSnapshot ?? decisionSnapshot(detail));
   }
 
   return (
@@ -183,23 +285,31 @@ export function WalasAttendanceCorrectionRequestsPage() {
                     <Clock3 className="size-4" aria-hidden="true" />
                   </span>
                   <span><span className="block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Perlu ditinjau</span><span className="mt-0.5 block font-semibold">{tickets.filter((ticket) => ticket.pending_items > 0).length} tiket menunggu</span></span>
+                  <Button type="button" variant="outline" size="icon" className="ml-auto h-10 w-10 shrink-0 rounded-xl lg:hidden" aria-label="Lihat daftar tiket" title="Lihat daftar tiket" disabled={tickets.length === 0} onClick={scrollToTicketList}>
+                    <ArrowDown className="size-4" aria-hidden="true" />
+                  </Button>
                 </div>
               </div>
             </div>
           </header>
 
-          {hasNoTickets ? (
-            <section className="flex min-h-[22rem] flex-col items-center justify-center rounded-2xl border border-slate-200 bg-white px-6 py-10 text-center dark:border-slate-800 dark:bg-slate-950" aria-labelledby="empty-correction-tickets-title">
-              <span className="flex size-14 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-200"><FileClock className="size-6" aria-hidden="true" /></span>
-              <h2 id="empty-correction-tickets-title" className="mt-4 text-lg font-semibold text-slate-950 dark:text-white">Belum ada pengajuan koreksi</h2>
-              <p className="mt-2 max-w-lg text-sm leading-6 text-slate-600 dark:text-slate-300">Pengajuan siswa pada assignment Walas aktif akan muncul di sini. Walas juga bisa mencatat koreksi tanggal secara langsung dari Rapor Kelas.</p>
-              <Button nativeButton={false} variant="success" size="pill" className="mt-5" render={<Link to="/dashboard/teacher/rapor/kelas" />}>
-                Buka Rapor Kelas <ArrowRight className="size-4" aria-hidden="true" />
-              </Button>
-            </section>
+          {hasNoTickets && !showUnavailableRequest ? (
+            <EmptyState
+              icon={FileClock}
+              size="section"
+              role="status"
+              title="Belum ada pengajuan koreksi"
+              description="Pengajuan siswa pada assignment Walas aktif akan muncul di sini. Walas juga bisa mencatat koreksi tanggal secara langsung dari Rapor Kelas."
+              className="dark:!bg-[#162433]"
+              action={(
+                <Button nativeButton={false} variant="success" size="pill" render={<Link to="/dashboard/teacher/rapor/kelas" />}>
+                  Buka Rapor Kelas <ArrowRight className="size-4" aria-hidden="true" />
+                </Button>
+              )}
+            />
           ) : (
           <div className="grid min-w-0 gap-5 xl:grid-cols-[minmax(280px,0.72fr)_minmax(0,1.28fr)]">
-            <section className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-950 sm:p-5">
+            <section id="teacher-correction-ticket-list" className="h-fit min-w-0 scroll-mt-6 self-start rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-950 sm:p-5">
               <div>
                 <h2 className="font-semibold text-slate-950 dark:text-white">Daftar tiket</h2>
                 <p className="mt-1 text-xs text-slate-500">Hanya pengajuan pada assignment Walas aktif.</p>
@@ -209,72 +319,181 @@ export function WalasAttendanceCorrectionRequestsPage() {
                 { value: "semua", label: "Semua status" }, { value: "menunggu", label: "Menunggu" }, { value: "sebagian", label: "Sebagian diproses" }, { value: "diterima", label: "Diterima" }, { value: "ditolak", label: "Ditolak" }, { value: "selesai", label: "Selesai" },
               ]} placeholder="Semua status" />
               {listQuery.isError ? <InlineError message={listQuery.error.message} onRetry={() => void listQuery.refetch()} /> : listQuery.isLoading || (listQuery.isFetching && tickets.length === 0) ? <Loading /> : tickets.length === 0 ? (
-                emptyListCheckQuery.isFetching ? <div className="mt-4"><Loading /></div> : emptyListCheckQuery.isError ? <div className="mt-4"><InlineError message={emptyListCheckQuery.error.message} onRetry={() => void emptyListCheckQuery.refetch()} /></div> : filteredTicketsEmpty ? (
+                hasNoTickets ? <div className="mt-4"><Empty icon={FileClock} title="Belum ada tiket" description="Pengajuan pada assignment Walas aktif akan muncul di sini." /></div> : emptyListCheckQuery.isFetching ? <div className="mt-4"><Loading /></div> : emptyListCheckQuery.isError ? <div className="mt-4"><InlineError message={emptyListCheckQuery.error.message} onRetry={() => void emptyListCheckQuery.refetch()} /></div> : filteredTicketsEmpty ? (
                   <div className="mt-4 space-y-3">
-                    <Empty title="Tidak ada tiket pada filter ini" description="Coba status lain atau tampilkan semua status untuk melihat tiket yang tersedia." />
+                    <Empty icon={ListFilter} title="Tidak ada tiket pada filter ini" description="Coba status lain atau tampilkan semua status untuk melihat tiket yang tersedia." />
                     <Button type="button" variant="outline" className="min-h-10 w-full" onClick={() => setStatusFilter("")}>Tampilkan semua status</Button>
                   </div>
-                ) : <div className="mt-4"><Empty title="Tidak ada tiket dengan status ini" description="Ubah filter status untuk melihat tiket lain." /></div>
+                ) : <div className="mt-4"><Empty icon={FileClock} title="Tidak ada tiket dengan status ini" description="Ubah filter status untuk melihat tiket lain." /></div>
               ) : (
-                <div className="mt-3 divide-y divide-slate-100 dark:divide-slate-800">
+                <div className="mt-4 space-y-2.5">
                   {tickets.map((ticket) => (
-                    <button key={ticket.id} type="button" aria-pressed={activeID === ticket.id} onClick={() => setActive(ticket.id)} className={`w-full rounded-lg px-2 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${activeID === ticket.id ? "bg-emerald-50 dark:bg-emerald-950/35" : "hover:bg-slate-50 dark:hover:bg-slate-900"}`}>
-                      <span className="flex items-start justify-between gap-2"><span className="min-w-0"><span className="block truncate text-sm font-semibold text-slate-900 dark:text-slate-100">{ticket.student_name || "Siswa"}</span><span className="mt-1 block truncate text-xs text-slate-500">{ticket.class_name} · {ticket.school_year_name} · S{ticket.semester}</span></span><span className={correctionTicketStatusBadgeClassName(ticket.status)}>{formatCorrectionTicketStatus(ticket.status)}</span></span>
-                      <span className="mt-2 block text-xs text-slate-500">{ticket.approved_items} diterima · {ticket.pending_items} menunggu · {ticket.rejected_items} ditolak</span>
-                      <span className="mt-1 block line-clamp-2 text-xs leading-5 text-slate-600 dark:text-slate-400">{ticket.reason}</span>
-                    </button>
+                    <article key={ticket.id} className={`group relative overflow-hidden rounded-2xl border bg-white transition-[border-color,box-shadow] duration-150 dark:bg-slate-950/20 ${activeID === ticket.id ? "border-emerald-500/75" : "border-slate-200 dark:border-slate-700 group-hover:border-emerald-300 dark:group-hover:border-emerald-700"}`}>
+                      <button
+                        type="button"
+                        aria-current={activeID === ticket.id ? "true" : undefined}
+                        aria-label={`Tinjau pengajuan dari ${ticket.student_name || "Siswa"}`}
+                        onClick={() => setActive(ticket.id)}
+                        className="absolute inset-0 z-0 cursor-pointer rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-500"
+                      />
+                      <div className="relative z-10 min-w-0 p-3.5">
+                        <div className="mb-1 flex items-center justify-between gap-2">
+                          <span className={`pointer-events-none ${correctionTicketStatusBadgeClassName(ticket.status)}`}>{formatCorrectionTicketStatus(ticket.status)}</span>
+                          <div className="pointer-events-none flex shrink-0 items-center">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="icon"
+                              className="pointer-events-auto h-10 w-10 rounded-xl border border-emerald-400/55 bg-emerald-500/10 text-emerald-700 shadow-none hover:-translate-y-px hover:border-emerald-400 hover:bg-emerald-500/20 hover:text-emerald-800 hover:shadow-[0_8px_18px_rgba(16,185,129,0.18)] active:translate-y-0 active:scale-[0.94] active:bg-emerald-500/25 focus-visible:border-emerald-400 focus-visible:ring-emerald-400/40 dark:border-emerald-400/40 dark:bg-emerald-400/10 dark:text-emerald-300 dark:hover:border-emerald-300 dark:hover:bg-emerald-400/20 dark:hover:text-emerald-100 dark:active:bg-emerald-400/25 dark:focus-visible:border-emerald-300 dark:focus-visible:ring-emerald-400/30"
+                              aria-label={`Lihat tiket ${ticket.student_name || "Siswa"}`}
+                              onClick={() => setActive(ticket.id)}
+                            >
+                              <Eye className="size-4" aria-hidden="true" />
+                            </Button>
+                          </div>
+                        </div>
+                        <p className="pointer-events-none break-words text-sm font-semibold leading-5 text-slate-900 dark:text-slate-100">{ticket.student_name || "Siswa"}</p>
+                        <p className="pointer-events-none mt-1 truncate text-xs text-slate-500">{ticket.class_name} · {ticket.school_year_name} · S{ticket.semester}</p>
+                        <p className="pointer-events-none mt-2 text-xs text-slate-500">{ticket.approved_items} diterima · {ticket.pending_items} menunggu · {ticket.rejected_items} ditolak</p>
+                        <p className="pointer-events-none mt-1 line-clamp-2 text-xs leading-5 text-slate-600 dark:text-slate-400">{ticket.reason}</p>
+                      </div>
+                    </article>
                   ))}
                 </div>
               )}
             </section>
 
             <section className="min-w-0 space-y-4">
-              {!activeID ? <Empty title="Pilih tiket untuk ditinjau" description="Status sumber dan koreksi efektif per tanggal akan tampil setelah tiket dipilih." /> : detailQuery.isError ? <InlineError message={detailQuery.error.message} onRetry={() => void detailQuery.refetch()} /> : detailQuery.isLoading || !detail ? <Loading /> : (
+              {showUnavailableRequest ? (
+                <EmptyState
+                  icon={FileSearch}
+                  size="section"
+                  role="status"
+                  title="Pengajuan tidak tersedia"
+                  description="Tautan ini tidak valid atau pengajuan tidak dapat diakses. Pilih tiket lain dari daftar tiket."
+                  action={(
+                    <Button type="button" variant="outline" size="pill" onClick={() => { setUnavailableRequest(false); scrollToTicketList(); }}>
+                      <ArrowLeft className="size-4" aria-hidden="true" /> Kembali ke daftar tiket
+                    </Button>
+                  )}
+                />
+              ) : !activeID ? <Empty icon={FileSearch} title="Pilih tiket untuk ditinjau" description="Status sumber dan koreksi efektif per tanggal akan tampil setelah tiket dipilih." /> : detailQuery.isError ? <InlineError message={detailQuery.error.message} onRetry={() => void detailQuery.refetch()} /> : detailQuery.isLoading || !detail ? <Loading /> : (
                 <>
                   <TicketReview detail={detail} />
-                  <section className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-950 sm:p-5">
+                  <section className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-950/40 sm:p-5">
                     <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div><h2 className="font-semibold text-slate-950 dark:text-white">Keputusan per tanggal</h2><p className="mt-1 text-sm text-slate-500">{pendingItems.length} item masih menunggu; item yang tidak dipilih tetap di tiket ini.</p></div>
-                      <span className="inline-flex items-center gap-1.5 rounded-lg bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-800 dark:bg-amber-950/40 dark:text-amber-200"><ShieldAlert className="size-3.5" aria-hidden="true" /> Alfa otomatis perlu dicek</span>
+                      <div><h2 className="font-semibold text-slate-950 dark:text-white">{showRejectionReason ? "Tolak permintaan" : "Keputusan per tanggal"}</h2><p className="mt-1 text-sm text-slate-500">{showRejectionReason ? `Semua ${pendingCount} tanggal yang masih menunggu akan ditolak.` : pendingCount > 0 ? `Pilih tanggal yang akan disetujui. “Tolak permintaan” menolak semua ${pendingCount} tanggal yang masih menunggu.` : "Semua tanggal pada tiket ini sudah diproses."}</p></div>
+                      {hasAutomaticAlphaReview ? <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/70 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200"><ShieldAlert className="size-3.5" aria-hidden="true" /> Alfa otomatis perlu dicek</span> : null}
                     </div>
+                    {decisionConflictMessage ? <div className="mt-4 flex items-start gap-2 rounded-xl border border-amber-300/80 bg-amber-50 px-3.5 py-3 text-sm leading-6 text-amber-900 dark:border-amber-800 dark:bg-amber-950/35 dark:text-amber-100" role="alert"><AlertCircle className="mt-1 size-4 shrink-0" aria-hidden="true" /><p>{decisionConflictMessage}</p></div> : null}
                     {pendingItems.length > 0 ? (
                       <>
-                        <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Mode keputusan">
-                          <ModeButton active={mode === "manual"} onClick={() => selectMode("manual")}>Manual</ModeButton>
-                          <ModeButton active={mode === "quick"} onClick={() => selectMode("quick")}>Setujui Cepat</ModeButton>
-                          <ModeButton active={mode === "all"} onClick={() => selectMode("all")}>Setujui Semua</ModeButton>
-                          <ModeButton active={mode === "reject"} destructive onClick={() => selectMode("reject")}>Tolak yang dipilih</ModeButton>
-                        </div>
-                        {mode === "quick" ? (
-                          <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50/60 p-3 dark:border-emerald-900 dark:bg-emerald-950/25">
-                            <label htmlFor="quick-approve-count" className="block text-sm font-semibold text-slate-900 dark:text-slate-100">Jumlah tanggal yang disetujui</label>
-                            <div className="mt-2 flex flex-wrap items-center gap-3"><Input id="quick-approve-count" type="number" min={0} max={pendingCount} value={approveCount} disabled={Boolean(preview) || decisionMutation.isPending} onChange={(event) => changeApproveCount(event.target.valueAsNumber)} className="h-14 w-28 rounded-[1.25rem] px-4" /><p className="text-sm text-slate-600 dark:text-slate-300">{quickSelectionMode === "approve" ? `Pilih ${quickRequiredPicks} tanggal yang disetujui di bawah.` : `Pilih ${quickRequiredPicks} tanggal pengecualian di bawah; tanggal itu tetap menunggu.`}</p></div>
-                          </div>
-                        ) : null}
-                        {mode === "reject" ? (
-                          <div className="mt-4"><label htmlFor="correction-rejection-reason" className="block text-sm font-semibold text-slate-900 dark:text-slate-100">Alasan penolakan <span className="text-rose-600">*</span></label><Textarea id="correction-rejection-reason" value={rejectionReason} onChange={(event) => setRejectionReason(event.target.value)} disabled={Boolean(preview) || decisionMutation.isPending} maxLength={500} rows={2} className="mt-2 min-h-24 rounded-[1.25rem] px-4 py-3" placeholder="Jelaskan alasan tanggal ini tidak disetujui." /></div>
-                        ) : null}
+                        {!showRejectionReason ? <div className="mt-4">
+                          <label htmlFor="select-all-correction-items" className={`inline-flex min-h-8 items-center gap-3 text-sm font-semibold text-slate-800 dark:text-slate-100 ${preview || isDecisionBusy ? "cursor-not-allowed opacity-60" : "cursor-pointer"}`}>
+                            <input
+                              id="select-all-correction-items"
+                              type="checkbox"
+                              checked={allPendingSelected}
+                              disabled={Boolean(preview) || isDecisionBusy || showRejectionReason}
+                              onChange={(event) => setSelectedItemIDs(event.target.checked ? pendingItems.map((item) => item.id) : [])}
+                              aria-label="Pilih semua tanggal yang menunggu"
+                              className="size-4 shrink-0 cursor-pointer accent-emerald-700 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-emerald-500/30 disabled:cursor-not-allowed"
+                            />
+                            Pilih semua
+                          </label>
+                        </div> : null}
                         <div className="mt-4 space-y-2">
                           {pendingItems.map((item) => {
-                            const checked = mode === "quick" ? quickSelectedIDs.includes(item.id) : mode === "all" ? false : mode === "reject" ? selectedRejections.includes(item.id) : selectedApprovals.includes(item.id);
-                            const isExclusion = mode === "quick" && quickSelectionMode === "exclude";
-                            const quickPickLabel = quickSelectionMode === "approve" ? "Pilih tanggal yang disetujui" : "Kecualikan";
+                            const checked = selectedPendingIDs.includes(item.id);
+                            const checkboxID = `correction-item-${item.id}`;
+                            const interactionLocked = Boolean(preview) || isDecisionBusy || showRejectionReason;
+                            const itemDetails = (
+                              <>
+                                <span className="block text-sm font-semibold text-slate-900 dark:text-slate-100">{formatDate(item.date)}</span>
+                                <span className="mt-1.5 block text-xs leading-5 text-slate-600 dark:text-slate-400">
+                                  Status sumber: {formatCorrectionStatus(item.source_status)} · Koreksi efektif saat diajukan: {formatCorrectionStatus(item.effective_status)} · Tujuan: {formatCorrectionStatus(item.requested_status)}
+                                </span>
+                              </>
+                            );
                             return (
-                              <label key={item.id} className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 focus-within:ring-2 focus-within:ring-emerald-500 ${checked ? "border-emerald-300 bg-emerald-50/70 dark:border-emerald-800 dark:bg-emerald-950/30" : "border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950"}`}>
-                                {mode !== "all" ? <input type="checkbox" checked={checked} disabled={Boolean(preview) || decisionMutation.isPending} onChange={() => mode === "quick" ? toggle(quickSelectedIDs, setQuickSelectedIDs, item.id) : mode === "reject" ? toggle(selectedRejections, setSelectedRejections, item.id) : toggle(selectedApprovals, setSelectedApprovals, item.id)} aria-label={`${mode === "quick" ? isExclusion ? "Kecualikan" : quickPickLabel : mode === "reject" ? "Pilih untuk ditolak" : "Pilih untuk disetujui"} ${formatDate(item.date)}`} className="mt-1 size-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500" /> : <BadgeCheck className="mt-0.5 size-4 shrink-0 text-emerald-700 dark:text-emerald-300" aria-hidden="true" />}
-                                <span className="min-w-0 flex-1"><span className="flex flex-wrap items-center justify-between gap-2"><span className="text-sm font-semibold text-slate-900 dark:text-slate-100">{formatDate(item.date)}</span><span className="rounded-full bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-900 dark:bg-amber-950/50 dark:text-amber-200">{formatCorrectionSource(item.source_kind)}</span></span><span className="mt-1 block text-xs text-slate-600 dark:text-slate-400">Status sumber: {formatCorrectionStatus(item.source_status)} · Koreksi efektif saat diajukan: {formatCorrectionStatus(item.effective_status)} · Tujuan: {formatCorrectionStatus(item.requested_status)}</span></span>
-                              </label>
+                              <div key={item.id} className={`flex min-w-0 items-start rounded-2xl border p-3.5 transition-[border-color,background-color] duration-150 ${showRejectionReason ? "" : "gap-3"} ${checked ? "border-emerald-400/75 bg-white dark:bg-slate-950/25" : `border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-950/20 ${interactionLocked ? "" : "hover:border-emerald-300 dark:hover:border-emerald-800"}`}`}>
+                                {!showRejectionReason ? <>
+                                  <input
+                                    id={checkboxID}
+                                    type="checkbox"
+                                    checked={checked}
+                                    disabled={interactionLocked}
+                                    onChange={() => toggle(selectedItemIDs, setSelectedItemIDs, item.id)}
+                                    aria-label={`Pilih ${formatDate(item.date)}`}
+                                    className="mt-1 size-4 shrink-0 cursor-pointer accent-emerald-700 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-emerald-500/30 disabled:cursor-not-allowed"
+                                  />
+                                  <label htmlFor={checkboxID} className={`min-w-0 flex-1 ${interactionLocked ? "cursor-not-allowed" : "cursor-pointer"}`}>
+                                    {itemDetails}
+                                  </label>
+                                </> : <div className="min-w-0 flex-1">{itemDetails}</div>}
+                              </div>
                             );
                           })}
                         </div>
-                        {mode === "quick" && !quickSelectionValid ? <p className="mt-2 text-sm text-amber-800 dark:text-amber-200" role="status">Pilih tepat {quickRequiredPicks} tanggal {quickSelectionMode === "approve" ? "yang disetujui" : "pengecualian"} agar jumlah persetujuan sesuai.</p> : null}
-                        <div className="mt-4 flex flex-col gap-3 border-t border-slate-200 pt-4 dark:border-slate-800 sm:flex-row sm:items-center sm:justify-between">
-                          <p className="text-sm text-slate-600 dark:text-slate-300">{mode === "reject" ? `${rejectIDs.length} tanggal dipilih untuk ditolak` : `${approveIDs.length} tanggal dipilih untuk disetujui`}</p>
-                          <Button type="button" variant="secondary" className="min-h-11 h-auto w-full px-4 sm:w-auto" disabled={!canPreview || decisionMutation.isPending} onClick={() => setPreview({ approve: [...approveIDs], reject: [...rejectIDs] })}>Tinjau keputusan</Button>
-                        </div>
+                        {!showRejectionReason ? (
+                          <div className="mt-4 flex flex-col gap-3 border-t border-slate-200 pt-4 dark:border-slate-800 sm:flex-row sm:items-center sm:justify-between">
+                            <p className="text-sm text-slate-600 dark:text-slate-300">{selectedPendingIDs.length} tanggal dipilih untuk disetujui</p>
+                            <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-row sm:justify-end">
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="pill"
+                                className="min-h-11 h-auto w-full whitespace-normal rounded-full border-rose-300 bg-white px-3 py-2 text-center leading-tight text-rose-700 hover:!border-rose-400 hover:!bg-rose-50 hover:!text-rose-900 active:!border-rose-500 active:!bg-rose-100 active:!text-rose-900 focus-visible:!border-rose-400 focus-visible:!ring-rose-400/40 dark:border-rose-800 dark:bg-slate-900 dark:text-rose-300 dark:hover:!border-rose-600 dark:hover:!bg-rose-950/35 dark:hover:!text-rose-200 dark:active:!border-rose-500 dark:active:!bg-rose-950/55 dark:active:!text-rose-100 dark:focus-visible:!border-rose-500 dark:focus-visible:!ring-rose-400/30 sm:w-auto sm:px-5"
+                                disabled={isDecisionBusy}
+                                ref={rejectionTriggerRef}
+                                aria-expanded={showRejectionReason}
+                                aria-controls="correction-rejection-form"
+                              onClick={() => { setDecisionConflictMessage(null); setPreview(null); setPreviewSnapshot(null); setSelectedItemIDs([]); setRejectionReason(""); setShowRejectionReason(true); }}
+                              >
+                                Tolak permintaan
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="success"
+                                size="pill"
+                                className="min-h-11 h-auto w-full whitespace-normal rounded-full px-3 py-2 text-center leading-tight sm:w-auto sm:px-5"
+                                disabled={!canApprove || isDecisionBusy}
+                                onClick={() => { setDecisionConflictMessage(null); setPreview([...selectedPendingIDs]); setPreviewSnapshot(detail ? decisionSnapshot(detail) : null); }}
+                              >
+                                Setujui
+                              </Button>
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="mt-4 border-t border-rose-200/80 pt-4 dark:border-rose-900/50">
+                            <p className="text-sm font-medium text-rose-800 dark:text-rose-200">Semua {pendingCount} tanggal yang masih menunggu akan ditolak.</p>
+                          </div>
+                        )}
+                        {showRejectionReason ? (
+                          <section id="correction-rejection-form" className="mt-4 rounded-2xl border border-rose-200 bg-white p-4 dark:border-rose-900/60 dark:bg-slate-900/55 sm:p-5" aria-labelledby="correction-rejection-title">
+                            <h3 id="correction-rejection-title" ref={rejectionHeadingRef} tabIndex={-1} className="font-semibold text-slate-900 outline-none dark:text-slate-100">Alasan penolakan</h3>
+                            <p className="mt-1 text-sm leading-6 text-slate-600 dark:text-slate-300">Alasan ini akan dicatat untuk seluruh tanggal menunggu. Tanggal yang sudah diproses tidak berubah.</p>
+                            <label htmlFor="correction-rejection-reason" className="mt-4 block text-sm font-medium text-slate-800 dark:text-slate-200">Alasan</label>
+                            <Textarea
+                              id="correction-rejection-reason"
+                              value={rejectionReason}
+                              onChange={(event) => setRejectionReason(event.target.value)}
+                              disabled={isDecisionBusy}
+                              maxLength={500}
+                              rows={3}
+                              className={`mt-2 block min-h-28 rounded-[1.1rem] px-4 py-3 ${formControlSurfaceClassName} ${formControlPressClassName}`}
+                              placeholder="Jelaskan alasan permintaan ini ditolak."
+                            />
+                            <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">Alasan minimal 3 karakter.</p>
+                            <div className="mt-4 grid grid-cols-2 gap-2 border-t border-rose-200/80 pt-4 dark:border-rose-900/50 sm:flex sm:justify-end">
+                              <Button type="button" variant="secondary" size="pill" className="h-12 w-full rounded-full px-3 sm:w-auto sm:px-5" disabled={isDecisionBusy} onClick={() => { setShowRejectionReason(false); setRejectionReason(""); }}>Batal</Button>
+                              <Button type="button" variant="destructive" size="pill" className="h-12 w-full rounded-full bg-rose-600 px-3 text-white hover:!bg-rose-700 hover:!text-white active:!bg-rose-800 dark:!bg-rose-600 dark:hover:!bg-rose-700 dark:active:!bg-rose-800 sm:w-auto sm:px-5" disabled={!canReject || isDecisionBusy} onClick={() => { if (detail && canReject) void submitDecision(detail, [], pendingItems.map((item) => item.id)); }}>{isDecisionBusy ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : <ShieldAlert aria-hidden="true" />} {isCheckingFreshness ? "Memeriksa data…" : decisionMutation.isPending ? "Menolak…" : "Konfirmasi penolakan"}</Button>
+                            </div>
+                          </section>
+                        ) : null}
                       </>
-                    ) : <Empty title="Tidak ada tanggal menunggu" description="Semua tanggal pada tiket ini sudah diproses." />}
-                    {preview ? <DecisionPreview items={pendingItems} approveIDs={preview.approve} rejectIDs={preview.reject} reason={rejectionReason} remaining={pendingItems.length - preview.approve.length - preview.reject.length} isSaving={decisionMutation.isPending} onCancel={() => setPreview(null)} onConfirm={commitPreview} /> : null}
+                    ) : <Empty icon={BadgeCheck} title="Tidak ada tanggal menunggu" description="Semua tanggal pada tiket ini sudah diproses." />}
+                    {preview ? <DecisionPreview items={pendingItems} approveIDs={preview} remaining={pendingItems.length - preview.length} isSaving={decisionMutation.isPending} isCheckingFreshness={isCheckingFreshness} onCancel={() => { setPreview(null); setPreviewSnapshot(null); }} onConfirm={commitPreview} /> : null}
                   </section>
                   <CorrectionConversation detail={detail} viewer="wali_kelas" isSending={commentMutation.isPending} onSend={async (body) => { await commentMutation.mutateAsync({ id: activeID, body }); }} />
                 </>
@@ -288,44 +507,76 @@ export function WalasAttendanceCorrectionRequestsPage() {
   );
 }
 
+function isUnavailableRequestError(error: unknown): error is TeacherAttendanceCorrectionRequestLookupError {
+  return error instanceof TeacherAttendanceCorrectionRequestLookupError &&
+    [400, 403, 404].includes(error.status ?? 0);
+}
+
 function TicketReview({ detail }: { detail: AttendanceCorrectionTicketDetail }) {
   const decidedItems = detail.items.filter((item) => item.state !== "menunggu");
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-950 sm:p-5">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div className="min-w-0"><p className="text-xs font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">{detail.ticket.class_name} · {detail.ticket.school_year_name} · Semester {detail.ticket.semester}</p><h2 className="mt-1 truncate text-xl font-semibold text-slate-950 dark:text-white">{detail.ticket.student_name || "Siswa"}</h2><p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">{detail.ticket.reason}</p>{detail.ticket.source_reference ? <p className="mt-1 text-xs text-slate-500">Rujukan: {detail.ticket.source_reference}</p> : null}</div>
-        <span className={correctionTicketStatusBadgeClassName(detail.ticket.status)}>{formatCorrectionTicketStatus(detail.ticket.status)}</span>
+    <section className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-950/40 sm:p-5">
+      <div className="min-w-0"><p className="text-xs font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">{detail.ticket.class_name} · {detail.ticket.school_year_name} · Semester {detail.ticket.semester}</p><h2 className="mt-1 truncate text-xl font-semibold text-slate-950 dark:text-white">{detail.ticket.student_name || "Siswa"}</h2><p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">{detail.ticket.reason}</p>{detail.ticket.source_reference ? <p className="mt-1 text-xs text-slate-500">Rujukan: {detail.ticket.source_reference}</p> : null}</div>
+      <div className="mt-4 flex min-w-0 items-start gap-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5 dark:border-slate-700 dark:bg-slate-900/45 sm:p-4">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">
+          <ArrowRightLeft className="size-4" aria-hidden="true" />
+        </span>
+        <div className="min-w-0">
+          <p className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-500 dark:text-slate-400">Ringkasan perubahan</p>
+          <p className="mt-1 text-sm leading-6 text-slate-800 dark:text-slate-200">{summarizeCorrectionChanges(detail.items)}</p>
+        </div>
       </div>
-      <div className="mt-4 grid grid-cols-3 gap-2 text-center text-xs"><Count label="Diterima" value={detail.ticket.approved_items} tone="green" /><Count label="Menunggu" value={detail.ticket.pending_items} tone="amber" /><Count label="Ditolak" value={detail.ticket.rejected_items} tone="rose" /></div>
       {decidedItems.length > 0 ? <div className="mt-4 space-y-2"><h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Riwayat keputusan</h3>{decidedItems.map((item) => <ReviewedItem key={item.id} item={item} />)}</div> : null}
     </section>
   );
+}
+
+function summarizeCorrectionChanges(items: AttendanceCorrectionTicketItem[]) {
+  if (items.length === 0) return "Tidak ada tanggal absensi dalam pengajuan ini.";
+
+  const transitions = new Map<string, { from: string; to: string; count: number }>();
+  for (const item of items) {
+    const fromStatus = item.effective_status ?? item.source_status;
+    const from = fromStatus ? formatCorrectionStatus(fromStatus) : "status belum tercatat";
+    const to = formatCorrectionStatus(item.requested_status);
+    const key = `${from}\u0000${to}`;
+    const current = transitions.get(key);
+    if (current) current.count += 1;
+    else transitions.set(key, { from, to, count: 1 });
+  }
+
+  const groups = [...transitions.values()];
+  if (groups.length === 1) {
+    const transition = groups[0];
+    return `${items.length} tanggal diminta berubah dari ${transition.from} menjadi ${transition.to}.`;
+  }
+
+  const summary = groups
+    .map(({ from, to, count }) => `${from} → ${to} (${count} tanggal)`)
+    .join(" · ");
+  return `${items.length} tanggal diajukan: ${summary}.`;
 }
 
 function ReviewedItem({ item }: { item: AttendanceCorrectionTicketItem }) {
   return <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-800"><div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm font-semibold text-slate-900 dark:text-slate-100">{formatDate(item.date)}</p><span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${item.state === "diterima" ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/45 dark:text-emerald-200" : item.state === "ditolak" ? "bg-rose-100 text-rose-800 dark:bg-rose-950/45 dark:text-rose-200" : "bg-amber-100 text-amber-900 dark:bg-amber-950/50 dark:text-amber-200"}`}>{formatCorrectionItemState(item.state)}</span></div><p className="mt-1 text-xs text-slate-500">{formatCorrectionSource(item.source_kind)}</p><p className="mt-1 text-xs leading-5 text-slate-600 dark:text-slate-400">Status sumber: {formatCorrectionStatus(item.source_status)} · Hasil koreksi: {formatCorrectionStatus(item.effective_status)} · Diajukan: {formatCorrectionStatus(item.requested_status)}</p>{item.decision_note ? <p className="mt-2 rounded-lg bg-rose-50 p-2 text-xs text-rose-800 dark:bg-rose-950/35 dark:text-rose-200">Alasan penolakan: {item.decision_note}</p> : null}</div>;
 }
 
-function DecisionPreview({ items, approveIDs, rejectIDs, reason, remaining, isSaving, onCancel, onConfirm }: { items: AttendanceCorrectionTicketItem[]; approveIDs: string[]; rejectIDs: string[]; reason: string; remaining: number; isSaving: boolean; onCancel: () => void; onConfirm: () => void }) {
+function DecisionPreview({ items, approveIDs, remaining, isSaving, isCheckingFreshness, onCancel, onConfirm }: { items: AttendanceCorrectionTicketItem[]; approveIDs: string[]; remaining: number; isSaving: boolean; isCheckingFreshness: boolean; onCancel: () => void; onConfirm: () => void }) {
   const byID = new Map(items.map((item) => [item.id, item]));
-  const isRejecting = rejectIDs.length > 0;
   return (
     <section className="mt-4 rounded-[1.25rem] border border-emerald-300 bg-emerald-50/70 p-4 dark:border-emerald-800 dark:bg-emerald-950/30" aria-labelledby="decision-preview-title">
       <h3 id="decision-preview-title" className="font-semibold text-slate-950 dark:text-white">Periksa sebelum menyimpan</h3>
-      <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{approveIDs.length} diterima · {rejectIDs.length} ditolak · {remaining} tetap menunggu di tiket yang sama.</p>
+      <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{approveIDs.length} tanggal akan disetujui · {remaining} tanggal lain tetap menunggu.</p>
       {approveIDs.length > 0 ? <div className="mt-3"><p className="text-xs font-semibold uppercase tracking-wide text-emerald-800 dark:text-emerald-200">Tanggal disetujui</p><p className="mt-1 break-words text-sm leading-6 text-slate-800 dark:text-slate-200">{approveIDs.map((id) => byID.get(id)?.date).filter(Boolean).map((date) => formatDate(date!)).join("; ")}</p></div> : null}
-      {isRejecting ? <div className="mt-3 space-y-1"><p className="text-xs font-semibold uppercase tracking-wide text-rose-800 dark:text-rose-200">Tanggal ditolak</p><p className="break-words text-sm leading-6 text-slate-800 dark:text-slate-200">{rejectIDs.map((id) => byID.get(id)?.date).filter(Boolean).map((date) => formatDate(date!)).join("; ")}</p><p className="rounded-lg bg-rose-50/80 p-3 text-sm leading-6 text-rose-900 dark:bg-rose-950/35 dark:text-rose-200">Alasan: {reason.trim()}</p></div> : null}
       <div className="mt-4 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-        <Button type="button" variant="outline" className="min-h-11 h-auto w-full px-4 sm:w-auto" disabled={isSaving} onClick={onCancel}>Ubah pilihan</Button>
-        <Button type="button" variant={isRejecting ? "destructive" : "success"} className="min-h-11 h-auto w-full px-4 sm:w-auto" disabled={isSaving} onClick={onConfirm}>{isSaving ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : isRejecting ? <ShieldAlert aria-hidden="true" /> : <Check aria-hidden="true" />} Konfirmasi keputusan</Button>
+        <Button type="button" variant="outline" className="min-h-11 h-auto w-full px-4 sm:w-auto" disabled={isSaving || isCheckingFreshness} onClick={onCancel}>Ubah pilihan</Button>
+        <Button type="button" variant="success" className="min-h-11 h-auto w-full px-4 sm:w-auto" disabled={isSaving || isCheckingFreshness} onClick={onConfirm}>{isCheckingFreshness || isSaving ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : <Check aria-hidden="true" />} {isCheckingFreshness ? "Memeriksa data terbaru…" : isSaving ? "Menyimpan keputusan…" : "Konfirmasi persetujuan"}</Button>
       </div>
     </section>
   );
 }
 
-function Count({ label, value, tone }: { label: string; value: number; tone: "green" | "amber" | "rose" }) { const colors = { green: "bg-emerald-50 text-emerald-900 dark:bg-emerald-950/35 dark:text-emerald-200", amber: "bg-amber-50 text-amber-900 dark:bg-amber-950/35 dark:text-amber-200", rose: "bg-rose-50 text-rose-900 dark:bg-rose-950/35 dark:text-rose-200" }; return <div className={`rounded-lg px-2 py-2 ${colors[tone]}`}><span className="block text-base font-semibold">{value}</span><span>{label}</span></div>; }
-function ModeButton({ children, active, destructive = false, onClick }: { children: ReactNode; active: boolean; destructive?: boolean; onClick: () => void }) { return <Button type="button" variant={active ? destructive ? "destructive" : "success" : "outline"} size="sm" className="min-h-10 h-auto whitespace-normal px-3 py-2 text-left" aria-pressed={active} onClick={onClick}>{children}</Button>; }
 function Loading() { return <div className="flex min-h-24 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white text-sm text-slate-600 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300" role="status"><LoaderCircle className="size-4 animate-spin" aria-hidden="true" /> Memuat tiket…</div>; }
-function Empty({ title, description }: { title: string; description: string }) { return <div className="rounded-xl border border-dashed border-slate-300 bg-white px-4 py-8 text-center dark:border-slate-700 dark:bg-slate-950"><FileClock className="mx-auto size-5 text-slate-400" aria-hidden="true" /><p className="mt-2 text-sm font-semibold text-slate-800 dark:text-slate-200">{title}</p><p className="mx-auto mt-1 max-w-md text-xs leading-5 text-slate-500">{description}</p></div>; }
+function Empty({ icon = FileClock, title, description }: { icon?: typeof FileClock; title: string; description: string }) { return <EmptyState icon={icon} compact role="status" title={title} description={description} className="border-dashed dark:!bg-[#101b2a]" />; }
 function InlineError({ message, onRetry }: { message: string; onRetry: () => void }) { return <div className="mt-3 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-900 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200" role="alert"><p className="flex items-center gap-2"><AlertCircle className="size-4" aria-hidden="true" />{message}</p><Button type="button" variant="outline" size="sm" className="mt-2 min-h-10 h-auto px-3" onClick={onRetry}>Coba lagi</Button></div>; }
 
