@@ -12,6 +12,7 @@ import {
   Building2,
   ChartColumnBig,
   CalendarDays,
+  Blocks,
   FileClock,
   GraduationCap,
   History,
@@ -184,6 +185,11 @@ export const adminSidebarItems = [
   },
   { label: "Pusat Bantuan", href: "/dashboard/admin/support", icon: LifeBuoy },
   { label: "Pengumuman", href: "/dashboard/admin/announcements", icon: BellRing },
+  {
+    label: "Component System",
+    href: "/dashboard/admin/component-system",
+    icon: Blocks,
+  },
   { label: "Guru", href: "/dashboard/admin/teachers", icon: GraduationCap },
   {
     label: "Manajemen Mapel",

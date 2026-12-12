@@ -109,6 +109,11 @@ const AdminAnnouncementsPage = lazy(() =>
     default: module.AdminAnnouncementsPage,
   })),
 );
+const AdminComponentSystemPage = lazy(() =>
+  import("@/pages/admin/component-system-page").then((module) => ({
+    default: module.AdminComponentSystemPage,
+  })),
+);
 const StudentAnnouncementsPage = lazy(() =>
   import("@/features/announcements/recipient-announcements-page").then((module) => ({
     default: module.StudentAnnouncementsPage,
@@ -447,6 +452,15 @@ export default function App() {
           <Route path="/dashboard" element={<DashboardRedirect />} />
 
           <Route
+            path="/component-system"
+            element={
+              <AdminRoute>
+                <Navigate replace to="/dashboard/admin/component-system" />
+              </AdminRoute>
+            }
+          />
+
+          <Route
             path="/dashboard/admin"
             element={
               <AdminRoute>
@@ -531,6 +545,14 @@ export default function App() {
             element={
               <AdminRoute>
                 <AdminAnnouncementsPage />
+              </AdminRoute>
+            }
+          />
+          <Route
+            path="/dashboard/admin/component-system"
+            element={
+              <AdminRoute>
+                <AdminComponentSystemPage />
               </AdminRoute>
             }
           />
