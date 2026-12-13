@@ -10,6 +10,7 @@ import { useModalScrollLock } from "@/components/modals/modal-scroll-lock";
 import { ModalActions } from "@/features/admin/management/shared/section-ui";
 import { cn } from "@/lib/utils";
 import { Trash2, X } from "lucide-react";
+import { useId } from "react";
 
 type DeleteConfirmationModalProps = {
   open: boolean;
@@ -34,12 +35,16 @@ export function DeleteConfirmationModal({
   onConfirm,
   className,
 }: DeleteConfirmationModalProps) {
+  const contentId = useId();
   useModalScrollLock(open);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         showCloseButton={false}
+        id={contentId}
+        tabIndex={-1}
+        initialFocus={() => document.getElementById(contentId)}
         className={cn(
           "!fixed !left-1/2 !top-1/2 !w-[min(calc(100vw-1.25rem),560px)] !max-w-[560px] !-translate-x-1/2 !-translate-y-1/2 !gap-0 !overflow-hidden !rounded-[1.45rem] border border-white/90 bg-white p-0 text-slate-950 shadow-[0_24px_70px_rgba(15,23,42,0.22),0_8px_22px_rgba(239,68,68,0.07)] ring-0 dark:!border-slate-700 dark:!bg-slate-950 dark:!text-slate-100 dark:!shadow-[0_24px_70px_rgba(0,0,0,0.58)]",
           className,

@@ -75,7 +75,7 @@ export function reportApiFailure(error: unknown) {
       : "Koneksi internet terputus",
     isServerOutage: Boolean(isTransientGatewayFailure),
     message: navigator.onLine
-      ? "Login belum dapat diproses. Silakan coba lagi beberapa saat."
+      ? "Permintaan ke layanan sekolah belum dapat diproses. Coba lagi beberapa saat."
       : "Periksa koneksi Wi-Fi atau data seluler, lalu coba lagi.",
     retryAfterSeconds,
     requestId,

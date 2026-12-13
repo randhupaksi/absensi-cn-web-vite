@@ -11,6 +11,7 @@ import { reportApiFailure, reportApiSuccess } from "@/lib/system-status-events";
 declare module "axios" {
   interface AxiosRequestConfig {
     skipGlobalStatusHandling?: boolean;
+    skipGlobalSystemStatusHandling?: boolean;
   }
 }
 
@@ -50,12 +51,19 @@ apiClient.interceptors.request.use((config) => {
 
 apiClient.interceptors.response.use(
   (response) => {
-    if (!response.config.skipGlobalStatusHandling) reportApiSuccess();
+    if (
+      !response.config.skipGlobalStatusHandling &&
+      !response.config.skipGlobalSystemStatusHandling
+    ) {
+      reportApiSuccess();
+    }
     return response;
   },
   (error) => {
     if (error.config?.skipGlobalStatusHandling) return Promise.reject(error);
-    reportApiFailure(error);
+    if (!error.config?.skipGlobalSystemStatusHandling) {
+      reportApiFailure(error);
+    }
     if (axios.isAxiosError(error)) {
       const requestUrl = error.config?.url ?? "";
       const isLoginRequest = requestUrl.includes("/auth/login");
