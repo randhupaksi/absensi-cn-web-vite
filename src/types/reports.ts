@@ -40,7 +40,7 @@ export type RaporClassCorrectionHistory = {
   original_status?: string;
   previous_status?: string;
   new_status: string;
-  reason: string;
+  reason?: string;
   source_reference?: string;
   actor_user_id: string;
   actor_name?: string;
@@ -151,7 +151,6 @@ export type RaporClassCorrectionPayload = {
   corrections: Array<{
     attendance_date: string;
     status: "hadir" | "izin" | "sakit" | "alfa";
-    reason: string;
     source_reference?: string;
   }>;
 };

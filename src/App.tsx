@@ -9,6 +9,7 @@ import {
 import type { PortalType } from "@/lib/validations/login-schema";
 import { RouteLoadingFallback } from "@/components/loading/loading-system";
 import { AppErrorBoundary } from "@/components/errors/app-error-boundary";
+import { LegacyRouteRedirect } from "@/components/router/legacy-route-redirect";
 import {
   lazy,
   Suspense,
@@ -210,13 +211,18 @@ const MapelRecapPage = lazy(() =>
   })),
 );
 const RaporHomePage = lazy(() =>
-  import("@/pages/teacher/rapor/index-page").then((module) => ({
+  import("@/pages/teacher/reports/index-page").then((module) => ({
     default: module.RaporHomePage,
   })),
 );
 const RaporKelasPage = lazy(() =>
-  import("@/pages/teacher/rapor/kelas-page").then((module) => ({
+  import("@/pages/teacher/reports/class-page").then((module) => ({
     default: module.RaporKelasPage,
+  })),
+);
+const RaporMapelPage = lazy(() =>
+  import("@/pages/teacher/reports/subject-page").then((module) => ({
+    default: module.RaporMapelPage,
   })),
 );
 const MapelSessionPage = lazy(() =>
@@ -752,7 +758,7 @@ export default function App() {
             }
           />
           <Route
-            path="/dashboard/teacher/rapor"
+            path="/dashboard/teacher/reports"
             element={
               <TeacherRoute>
                 <RaporHomePage />
@@ -760,10 +766,34 @@ export default function App() {
             }
           />
           <Route
+            path="/dashboard/teacher/reports/class"
+            element={
+              <TeacherRoute>
+                <RaporKelasPage />
+              </TeacherRoute>
+            }
+          />
+          <Route
+            path="/dashboard/teacher/reports/subject"
+            element={
+              <TeacherRoute>
+                <RaporMapelPage />
+              </TeacherRoute>
+            }
+          />
+          <Route
+            path="/dashboard/teacher/rapor"
+            element={
+              <TeacherRoute>
+                <LegacyRouteRedirect to="/dashboard/teacher/reports" />
+              </TeacherRoute>
+            }
+          />
+          <Route
             path="/dashboard/teacher/rapor/mapel"
             element={
               <TeacherRoute>
-                <Navigate replace to="/dashboard/teacher/rapor" />
+                <LegacyRouteRedirect to="/dashboard/teacher/reports" />
               </TeacherRoute>
             }
           />
@@ -771,7 +801,7 @@ export default function App() {
             path="/dashboard/teacher/rapor/kelas"
             element={
               <TeacherRoute>
-                <RaporKelasPage />
+                <LegacyRouteRedirect to="/dashboard/teacher/reports/class" />
               </TeacherRoute>
             }
           />

@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { AppLink } from "@/components/router/app-link";
 import { Button } from "@/components/ui/button";
+import { ErrorState } from "@/components/ui/error-state";
 import { Calendar } from "@/components/ui/calendar";
 import {
   Popover,
@@ -21,11 +22,10 @@ import {
   HeartPulse,
   Users,
 } from "lucide-react";
-import type { RaporCounts, RaporPeriod } from "@/types/rapor";
+import type { RaporCounts, RaporPeriod } from "@/types/reports";
 
-export const RAPOR_ROOT = "/dashboard/teacher/rapor";
-export const RAPOR_MAPEL = `${RAPOR_ROOT}/mapel`;
-export const RAPOR_KELAS = `${RAPOR_ROOT}/kelas`;
+export const RAPOR_ROOT = "/dashboard/teacher/reports";
+export const RAPOR_KELAS = `${RAPOR_ROOT}/class`;
 
 export const buttonClassName =
   "inline-flex min-h-10 items-center justify-center gap-2 rounded-full bg-emerald-700 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-emerald-500/25 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-emerald-600 dark:hover:bg-emerald-500";
@@ -212,16 +212,16 @@ export function reportStatusLabel(status: string) {
     hadir: "Hadir",
     izin: "Izin",
     sakit: "Sakit",
-    alfa: "Alfa terkonfirmasi",
+    alfa: "Alfa",
     perlu_dicek: "Perlu dicek",
     sudah_divalidasi: "Tervalidasi",
     diedit: "Dikoreksi",
     belum_divalidasi: "Belum divalidasi",
     belum_dibuka: "Sesi belum dibuka",
-    alfa_otomatis: "Alfa otomatis · perlu dicek",
+    alfa_otomatis: "Alfa otomatis",
     belum_tercatat: "Belum ada catatan",
     fallback_pagi_absensi_harian: "Absensi pagi",
-    fallback_pagi_alfa_otomatis: "Alfa otomatis · perlu dicek",
+    fallback_pagi_alfa_otomatis: "Alfa otomatis",
     fallback_pagi_belum_tercatat: "Belum ada catatan pagi",
     fallback_pagi_status_tidak_dikenal: "Status sumber perlu dicek",
     fallback_pagi_absensi_rombel_tidak_cocok: "Rombel sumber berbeda",
@@ -310,7 +310,19 @@ function RaporNavLink({
   );
 }
 
-export function RaporCountsSummary({ counts }: { counts: RaporCounts }) {
+export function hasPerluDicekCount(value: number) {
+  return value > 0;
+}
+
+export function RaporCountsSummary({
+  counts,
+  hideZeroPerluDicek = false,
+}: {
+  counts: RaporCounts;
+  hideZeroPerluDicek?: boolean;
+}) {
+  const showPerluDicek =
+    !hideZeroPerluDicek || hasPerluDicekCount(counts.perlu_dicek);
   const metrics = [
     {
       label: "Hadir",
@@ -331,15 +343,23 @@ export function RaporCountsSummary({ counts }: { counts: RaporCounts }) {
       Icon: HeartPulse,
     },
     { label: "Alfa", value: counts.alfa, tone: "rose", Icon: CircleX },
-    {
-      label: "Perlu Dicek",
-      value: counts.perlu_dicek,
-      tone: "amber",
-      Icon: AlertTriangle,
-    },
+    ...(showPerluDicek
+      ? [
+          {
+            label: "Perlu Dicek",
+            value: counts.perlu_dicek,
+            tone: "amber",
+            Icon: AlertTriangle,
+          },
+        ]
+      : []),
   ] as const;
+  const gridClassName =
+    hideZeroPerluDicek && !showPerluDicek
+      ? "grid grid-cols-2 gap-3 md:grid-cols-4"
+      : "grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5";
   return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
+    <div className={gridClassName}>
       {metrics.map(({ label, value, tone, Icon }) => (
         <div
           key={label}
@@ -431,13 +451,25 @@ export function EmptyPanel({
   );
 }
 
-export function ErrorPanel({ message }: { message: string }) {
+export function ErrorPanel({
+  message,
+  action,
+  compact = false,
+  title = "Data belum dapat dimuat",
+}: {
+  message: string;
+  action?: ReactNode;
+  compact?: boolean;
+  title?: string;
+}) {
   return (
-    <div
-      role="alert"
-      className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-100"
-    >
-      {message}
-    </div>
+    <ErrorState
+      icon={CircleX}
+      size="section"
+      compact={compact}
+      title={title}
+      description={message}
+      action={action}
+    />
   );
 }

@@ -1069,7 +1069,7 @@ function ResetPasswordRouteSkeleton() {
 }
 
 function getRouteVariant(pathname: string): PageSkeletonVariant {
-  if (pathname.startsWith("/dashboard/teacher/rapor")) return "subject-recap";
+  if (pathname.startsWith("/dashboard/teacher/reports")) return "subject-recap";
   if (pathname === "/dashboard/student") return "student-dashboard";
   if (pathname.endsWith("/profile")) return "profile";
   if (pathname.endsWith("/history")) return "history";

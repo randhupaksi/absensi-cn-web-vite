@@ -9,6 +9,7 @@ import {
   formatRaporDate,
   formatRaporDateTime,
   getJakartaToday,
+  hasPerluDicekCount,
   PeriodLabel,
   raporDisclosureControlClassName,
   RaporCountsSummary,
@@ -20,12 +21,12 @@ import {
   secondaryButtonClassName,
   semesterForToday,
   semesterBounds,
-} from "@/features/staff/rapor/shared";
+} from "@/features/staff/reports/shared";
 import {
   createTeacherRaporClassCorrections,
   getTeacherRaporHomeroom,
   getTeacherRaporOptions,
-} from "@/services/rapor.service";
+} from "@/services/reports.service";
 import { getTeacherMe } from "@/services/staff.service";
 import { exportStyledExcelReport } from "@/lib/reports/excel-report-kit";
 import {
@@ -33,8 +34,6 @@ import {
   premiumModalSubmitButtonClassName,
 } from "@/components/modals/premium-modal";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import type {
   RaporClassCorrectionPayload,
   RaporClassCorrectionHistory,
@@ -43,7 +42,7 @@ import type {
   RaporClassStudent,
   RaporHomeroomScope,
   RaporPeriod,
-} from "@/types/rapor";
+} from "@/types/reports";
 import {
   AlertTriangle,
   ChevronDown,
@@ -61,6 +60,7 @@ import { RadixSelectField } from "@/components/ui/radix-select";
 
 type Semester = 1 | 2;
 type CorrectionStatus = "hadir" | "izin" | "sakit" | "alfa";
+type CorrectionSourceFilter = CorrectionStatus | "perlu_dicek" | "all";
 type DraftCorrection = { date: string; status: CorrectionStatus | "" };
 type RetryRequest = { signature: string; requestId: string };
 const EMPTY_SCOPES: RaporHomeroomScope[] = [];
@@ -70,6 +70,14 @@ const STATUS_OPTIONS: Array<{ value: CorrectionStatus; label: string }> = [
   { value: "izin", label: "Izin" },
   { value: "sakit", label: "Sakit" },
   { value: "alfa", label: "Alfa" },
+];
+const SOURCE_FILTER_OPTIONS: Array<{
+  value: CorrectionSourceFilter;
+  label: string;
+}> = [
+  { value: "all", label: "Semua status" },
+  ...STATUS_OPTIONS,
+  { value: "perlu_dicek", label: "Perlu Dicek" },
 ];
 
 export function RaporKelasPage() {
@@ -81,10 +89,11 @@ export function RaporKelasPage() {
     useState<RaporClassStudent | null>(null);
   const [correctionLockedDate, setCorrectionLockedDate] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<DraftCorrection[]>([]);
-  const [correctionReason, setCorrectionReason] = useState("");
   const [correctionTargetStatus, setCorrectionTargetStatus] =
-    useState<CorrectionStatus>("hadir");
-  const [correctionTargetCount, setCorrectionTargetCount] = useState(1);
+    useState<CorrectionStatus | "">("");
+  const [correctionSourceFilter, setCorrectionSourceFilter] =
+    useState<CorrectionSourceFilter | "">("");
+  const [correctionMonthFilter, setCorrectionMonthFilter] = useState("");
   const retryRequest = useRef<RetryRequest | null>(null);
   const queryClient = useQueryClient();
   const teacherQuery = useQuery({
@@ -112,6 +121,12 @@ export function RaporKelasPage() {
     optionsQuery.data?.homeroom_scopes ??
     scopesQuery.data?.scopes ??
     EMPTY_SCOPES;
+  const scopeLookupFailed =
+    !optionsQuery.data &&
+    !scopesQuery.data &&
+    (optionsQuery.isError || scopesQuery.isError || teacherQuery.isError);
+  const scopeLookupError =
+    optionsQuery.error ?? scopesQuery.error ?? teacherQuery.error;
   const yearOptions = useMemo(() => {
     const years = new Map<
       string,
@@ -192,9 +207,8 @@ export function RaporKelasPage() {
       setCorrectionStudent(null);
       setCorrectionLockedDate(null);
       setDrafts([]);
-      setCorrectionReason("");
       toast.success(
-        "Koreksi absen pagi tersimpan. Histori dan rekap harian memakai status efektif; catatan asli tetap utuh.",
+        "Koreksi absen pagi tersimpan. Histori dan rekap harian memakai status aktif yang diperbarui; waktu dan bukti check-in asli tetap utuh.",
       );
       await queryClient.invalidateQueries({
         queryKey: ["teacher-rapor-kelas"],
@@ -252,9 +266,9 @@ export function RaporKelasPage() {
     setCorrectionStudent(student);
     setCorrectionLockedDate(firstDate ?? null);
     setDrafts(firstDate ? [{ date: firstDate, status: "" }] : []);
-    setCorrectionReason("");
-    setCorrectionTargetStatus("hadir");
-    setCorrectionTargetCount(1);
+    setCorrectionTargetStatus("");
+    setCorrectionSourceFilter("");
+    setCorrectionMonthFilter("");
     correctionMutation.reset();
   }
 
@@ -263,7 +277,6 @@ export function RaporKelasPage() {
     if (
       !correctionStudent ||
       !scope ||
-      !correctionReason.trim() ||
       drafts.length === 0 ||
       drafts.some((draft) => !draft.date || !draft.status)
     )
@@ -271,7 +284,6 @@ export function RaporKelasPage() {
     const corrections = drafts.map((draft) => ({
       attendance_date: draft.date,
       status: draft.status as CorrectionStatus,
-      reason: correctionReason.trim(),
     }));
     const body = {
       homeroom_assignment_id: scope.assignment_id,
@@ -295,12 +307,12 @@ export function RaporKelasPage() {
         <div className="space-y-5">
           <RaporHeader
             title="Rapor Kelas"
-            description="Rekap satu hitungan per siswa per hari sekolah. Koreksi status absen pagi tercatat di histori dan rekap harian tanpa mengubah catatan asli."
+            description="Rekap satu hitungan per siswa per hari sekolah. Koreksi memperbarui status aktif yang dipakai Histori dan Rekap Harian; waktu dan bukti check-in asli tetap utuh."
             hasKelas={hasKelas}
             active="kelas"
           >
             <Link
-              to={`/dashboard/teacher/homeroom/submissions?tab=koreksi-absensi&class_id=${encodeURIComponent(classId)}&school_year_id=${encodeURIComponent(schoolYearId)}&semester=${semester}`}
+              to={`/dashboard/teacher/homeroom/submissions?tab=attendance-corrections&class_id=${encodeURIComponent(classId)}&school_year_id=${encodeURIComponent(schoolYearId)}&semester=${semester}`}
               className={secondaryButtonClassName}
             >
               <ClipboardCheck className="size-4" aria-hidden="true" />
@@ -341,77 +353,109 @@ export function RaporKelasPage() {
                 </span>
               )}
             </div>
-            {teacherQuery.isError && (
-              <ErrorPanel message={teacherQuery.error.message} />
-            )}
-            {scopesQuery.isError && (
-              <ErrorPanel message={scopesQuery.error.message} />
-            )}
-            {previewQuery.isError && (
-              <ErrorPanel message={previewQuery.error.message} />
-            )}
-            <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-              <RaporFilterField id="rapor-school-year" label="Tahun ajaran">
-                <RadixSelectField
-                  id="rapor-school-year"
-                  value={schoolYearId}
-                  onValueChange={(value) => {
-                    setSchoolYearId(value);
-                    setClassId("");
-                    setAsOfDate("");
-                  }}
-                  disabled={!yearOptions.length}
-                  placeholder="Pilih tahun ajaran"
-                  options={yearOptions.map((year) => ({
-                    value: year.school_year_id,
-                    label: year.school_year_name,
-                  }))}
-                />
-              </RaporFilterField>
-              <RaporFilterField id="rapor-class" label="Rombel wali">
-                <RadixSelectField
-                  id="rapor-class"
-                  value={classId}
-                  onValueChange={(value) => {
-                    setClassId(value);
-                    setAsOfDate("");
-                  }}
-                  disabled={!classOptions.length}
-                  placeholder="Pilih rombel"
-                  options={classOptions.map((item) => ({
-                    value: item.class_id,
-                    label: item.class_name,
-                  }))}
-                />
-              </RaporFilterField>
-              <RaporFilterField id="rapor-semester" label="Semester">
-                <RadixSelectField
-                  id="rapor-semester"
-                  value={String(semester)}
-                  onValueChange={(value) => {
-                    setSemester(Number(value) as Semester);
-                    setAsOfDate("");
-                  }}
-                  placeholder="Pilih semester"
-                  options={[
-                    { value: "1", label: "Semester 1" },
-                    { value: "2", label: "Semester 2" },
-                  ]}
-                />
-              </RaporFilterField>
-              <RaporDateField
-                id="rapor-kelas-as-of"
-                label="Rekap tanggal"
-                min={minDate}
-                max={maxDate}
-                value={asOfDate || preview?.period.as_of_date || ""}
-                onChange={setAsOfDate}
-                disabled={!preview?.period.is_available}
+            {scopeLookupFailed ? (
+              <ErrorPanel
+                compact
+                title="Penugasan Wali Kelas belum dapat dimuat"
+                message={
+                  scopeLookupError?.message ??
+                  "Penugasan Wali Kelas belum dapat dimuat. Periksa koneksi lalu coba lagi."
+                }
+                action={
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={
+                      teacherQuery.isFetching ||
+                      optionsQuery.isFetching ||
+                      scopesQuery.isFetching
+                    }
+                    onClick={() => {
+                      void Promise.all([
+                        teacherQuery.refetch(),
+                        optionsQuery.refetch(),
+                        scopesQuery.refetch(),
+                      ]);
+                    }}
+                  >
+                    <RefreshCw
+                      className={
+                        teacherQuery.isFetching ||
+                        optionsQuery.isFetching ||
+                        scopesQuery.isFetching
+                          ? "size-4 animate-spin"
+                          : "size-4"
+                      }
+                      aria-hidden="true"
+                    />
+                    Coba lagi
+                  </Button>
+                }
               />
-            </div>
+            ) : (
+              <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+                <RaporFilterField id="rapor-school-year" label="Tahun ajaran">
+                  <RadixSelectField
+                    id="rapor-school-year"
+                    value={schoolYearId}
+                    onValueChange={(value) => {
+                      setSchoolYearId(value);
+                      setClassId("");
+                      setAsOfDate("");
+                    }}
+                    disabled={!yearOptions.length}
+                    placeholder="Pilih tahun ajaran"
+                    options={yearOptions.map((year) => ({
+                      value: year.school_year_id,
+                      label: year.school_year_name,
+                    }))}
+                  />
+                </RaporFilterField>
+                <RaporFilterField id="rapor-class" label="Rombel wali">
+                  <RadixSelectField
+                    id="rapor-class"
+                    value={classId}
+                    onValueChange={(value) => {
+                      setClassId(value);
+                      setAsOfDate("");
+                    }}
+                    disabled={!classOptions.length}
+                    placeholder="Pilih rombel"
+                    options={classOptions.map((item) => ({
+                      value: item.class_id,
+                      label: item.class_name,
+                    }))}
+                  />
+                </RaporFilterField>
+                <RaporFilterField id="rapor-semester" label="Semester">
+                  <RadixSelectField
+                    id="rapor-semester"
+                    value={String(semester)}
+                    onValueChange={(value) => {
+                      setSemester(Number(value) as Semester);
+                      setAsOfDate("");
+                    }}
+                    placeholder="Pilih semester"
+                    options={[
+                      { value: "1", label: "Semester 1" },
+                      { value: "2", label: "Semester 2" },
+                    ]}
+                  />
+                </RaporFilterField>
+                <RaporDateField
+                  id="rapor-kelas-as-of"
+                  label="Rekap tanggal"
+                  min={minDate}
+                  max={maxDate}
+                  value={asOfDate || preview?.period.as_of_date || ""}
+                  onChange={setAsOfDate}
+                  disabled={!preview?.period.is_available}
+                />
+              </div>
+            )}
           </section>
 
-          {teacherQuery.isLoading || optionsQuery.isLoading || scopesQuery.isLoading ? (
+          {scopeLookupFailed ? null : teacherQuery.isLoading || optionsQuery.isLoading || scopesQuery.isLoading ? (
             <div
               className="h-44 animate-pulse rounded-[28px] bg-white/70 dark:bg-slate-900/70"
               role="status"
@@ -425,6 +469,30 @@ export function RaporKelasPage() {
             <EmptyPanel title="Belum ada penugasan wali kelas">
               Belum ada assignment wali kelas yang tersimpan untuk akun ini.
             </EmptyPanel>
+          ) : previewQuery.isError && !preview ? (
+            <ErrorPanel
+              compact
+              title="Rekap kehadiran belum dapat dimuat"
+              message={previewQuery.error.message}
+              action={
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={previewQuery.isFetching}
+                  onClick={() => void previewQuery.refetch()}
+                >
+                  <RefreshCw
+                    className={
+                      previewQuery.isFetching
+                        ? "size-4 animate-spin"
+                        : "size-4"
+                    }
+                    aria-hidden="true"
+                  />
+                  Coba lagi
+                </Button>
+              }
+            />
           ) : previewQuery.isLoading && !preview ? (
             <div
               className="h-52 animate-pulse rounded-[28px] bg-white/70 dark:bg-slate-900/70"
@@ -432,11 +500,38 @@ export function RaporKelasPage() {
               aria-label="Memuat rekap kehadiran"
             />
           ) : preview ? (
-            <RaporClassResults
-              key={`${preview.scope.class_id}:${preview.period.school_year_id}:${preview.period.semester}:${preview.period.as_of_date}`}
-              preview={preview}
-              onCorrect={startCorrection}
-            />
+            <>
+              {previewQuery.isError && (
+                <ErrorPanel
+                  compact
+                  title="Pembaruan rekap gagal"
+                  message="Data terakhir yang berhasil dimuat tetap ditampilkan."
+                  action={
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={previewQuery.isFetching}
+                      onClick={() => void previewQuery.refetch()}
+                    >
+                      <RefreshCw
+                        className={
+                          previewQuery.isFetching
+                            ? "size-4 animate-spin"
+                            : "size-4"
+                        }
+                        aria-hidden="true"
+                      />
+                      Coba lagi
+                    </Button>
+                  }
+                />
+              )}
+              <RaporClassResults
+                key={`${preview.scope.class_id}:${preview.period.school_year_id}:${preview.period.semester}:${preview.period.as_of_date}`}
+                preview={preview}
+                onCorrect={startCorrection}
+              />
+            </>
           ) : null}
 
           {correctionStudent && scope && preview?.period && (
@@ -448,19 +543,18 @@ export function RaporKelasPage() {
               lockedDate={correctionLockedDate}
               drafts={drafts}
               setDrafts={setDrafts}
-              reason={correctionReason}
-              setReason={setCorrectionReason}
               targetStatus={correctionTargetStatus}
               setTargetStatus={setCorrectionTargetStatus}
-              targetCount={correctionTargetCount}
-              setTargetCount={setCorrectionTargetCount}
+              sourceFilter={correctionSourceFilter}
+              setSourceFilter={setCorrectionSourceFilter}
+              monthFilter={correctionMonthFilter}
+              setMonthFilter={setCorrectionMonthFilter}
               pending={correctionMutation.isPending}
               error={correctionMutation.error?.message}
               onClose={() => {
                 if (!correctionMutation.isPending) {
                   setCorrectionStudent(null);
                   setCorrectionLockedDate(null);
-                  setCorrectionReason("");
                 }
               }}
               onSubmit={submitCorrections}
@@ -511,7 +605,7 @@ function RaporClassResults({
           </p>
         </div>
       )}
-      <RaporCountsSummary counts={preview.counts} />
+      <RaporCountsSummary counts={preview.counts} hideZeroPerluDicek />
       <section className="rounded-[28px] border border-white/75 bg-white/85 p-4 shadow-[0_18px_46px_rgba(20,83,65,0.07)] dark:border-slate-800 dark:bg-slate-900/75 sm:p-5">
         <div className="mb-4">
           <h2 className="text-lg font-bold text-slate-950 dark:text-white">
@@ -622,7 +716,9 @@ function StudentRaporWorkspace({
             <Pill label="I" value={student.counts.izin} tone="izin" />
             <Pill label="S" value={student.counts.sakit} tone="sakit" />
             <Pill label="A" value={student.counts.alfa} tone="alfa" />
-            <Pill label="Cek" value={student.counts.perlu_dicek} warn />
+            {hasPerluDicekCount(student.counts.perlu_dicek) && (
+              <Pill label="Cek" value={student.counts.perlu_dicek} warn />
+            )}
           </div>
           <Button
             type="button"
@@ -740,11 +836,11 @@ function DayDetail({ day, onCorrect }: { day: RaporClassDay; onCorrect: () => vo
   const sourceLabel = firstCorrection
     ? "Koreksi Walas · " + reportStatusLabel(firstCorrection.source_kind)
     : automaticAlpha
-      ? "Alfa otomatis · perlu dicek"
+      ? "Alfa otomatis"
       : reportStatusLabel(day.source);
   const initialStatus = firstCorrection
     ? automaticAlpha
-      ? "alfa_otomatis"
+      ? "alfa"
       : firstCorrection.previous_status ??
         firstCorrection.original_status ??
         "belum_tercatat"
@@ -870,12 +966,15 @@ function CorrectionHistoryDisclosure({
                           : "Belum ada catatan"}{" "}
                       → {reportStatusLabel(correction.new_status)}
                     </p>
-                    <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
-                      {correction.reason}
-                      {correction.source_reference
-                        ? " · Rujukan: " + correction.source_reference
-                        : ""}
-                    </p>
+                    {(correction.reason || correction.source_reference) && (
+                      <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
+                        {correction.reason}
+                        {correction.reason && correction.source_reference ? " · " : ""}
+                        {correction.source_reference
+                          ? "Rujukan: " + correction.source_reference
+                          : ""}
+                      </p>
+                    )}
                   </div>
                   <span className="text-xs text-slate-500 dark:text-slate-400">
                     {correction.actor_name || "Wali Kelas"} · {formatRaporDateTime(correction.created_at)}
@@ -896,10 +995,26 @@ function effectiveDayStatus(day: RaporClassDay) {
   return day.effective_status || day.status || "perlu_dicek";
 }
 
+function sourceFilterStatus(day: RaporClassDay): CorrectionSourceFilter {
+  const status = effectiveDayStatus(day);
+  return STATUS_OPTIONS.some((option) => option.value === status)
+    ? (status as CorrectionStatus)
+    : "perlu_dicek";
+}
+
+function formatRaporMonth(month: string) {
+  const [year, monthNumber] = month.split("-").map(Number);
+  return new Intl.DateTimeFormat("id-ID", {
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(Date.UTC(year, monthNumber - 1, 1)));
+}
+
 function daySourceLabel(day: RaporClassDay) {
   if (day.corrections.length > 0) return "Koreksi Walas";
   if (day.source === "alfa_otomatis" || day.source === "fallback_pagi_alfa_otomatis") {
-    return "Alfa otomatis · perlu dicek";
+    return "Alfa otomatis";
   }
   return reportStatusLabel(day.source);
 }
@@ -953,12 +1068,12 @@ function CorrectionDialog({
   lockedDate,
   drafts,
   setDrafts,
-  reason,
-  setReason,
   targetStatus,
   setTargetStatus,
-  targetCount,
-  setTargetCount,
+  sourceFilter,
+  setSourceFilter,
+  monthFilter,
+  setMonthFilter,
   pending,
   error,
   onClose,
@@ -975,12 +1090,12 @@ function CorrectionDialog({
       | DraftCorrection[]
       | ((current: DraftCorrection[]) => DraftCorrection[]),
   ) => void;
-  reason: string;
-  setReason: (reason: string) => void;
-  targetStatus: CorrectionStatus;
-  setTargetStatus: (status: CorrectionStatus) => void;
-  targetCount: number;
-  setTargetCount: (value: number | ((current: number) => number)) => void;
+  targetStatus: CorrectionStatus | "";
+  setTargetStatus: (status: CorrectionStatus | "") => void;
+  sourceFilter: CorrectionSourceFilter | "";
+  setSourceFilter: (status: CorrectionSourceFilter | "") => void;
+  monthFilter: string;
+  setMonthFilter: (month: string) => void;
   pending: boolean;
   error?: string;
   onClose: () => void;
@@ -992,25 +1107,46 @@ function CorrectionDialog({
   const eligibleDays = student.days
     .filter((day) => day.can_correct)
     .sort((a, b) => a.date.localeCompare(b.date));
+  const availableMonths = [...new Set(eligibleDays.map((day) => day.date.slice(0, 7)))]
+    .sort()
+    .map((month) => ({ value: month, label: formatRaporMonth(month) }));
+  const sameSourceAndTarget = Boolean(
+    sourceFilter && targetStatus && sourceFilter !== "all" && sourceFilter === targetStatus,
+  );
+  const filtersReady = Boolean(sourceFilter && targetStatus && monthFilter);
   const candidateDays = lockedDate
     ? eligibleDays.filter((day) => day.date === lockedDate)
-    : eligibleDays.filter((day) => effectiveDayStatus(day) !== targetStatus);
+    : eligibleDays.filter((day) => {
+        const status = effectiveDayStatus(day);
+        return (
+          !sameSourceAndTarget &&
+          (sourceFilter === "all" || sourceFilterStatus(day) === sourceFilter) &&
+          (monthFilter === "all" || day.date.slice(0, 7) === monthFilter) &&
+          status !== targetStatus
+        );
+      });
   const selectedDates = new Set(drafts.map((item) => item.date));
+  const allCandidateDaysSelected =
+    candidateDays.length > 0 &&
+    candidateDays.length <= 120 &&
+    candidateDays.every((day) => selectedDates.has(day.date));
+  const someCandidateDaysSelected = candidateDays.some((day) =>
+    selectedDates.has(day.date),
+  );
   const uniqueDates = selectedDates.size === drafts.length;
   const datesAreEligible = drafts.every((draft) =>
     candidateDays.some((day) => day.date === draft.date),
   );
-  const countMatches = lockedDate
+  const selectionWithinLimit = lockedDate
     ? drafts.length === 1 && drafts[0]?.date === lockedDate
-    : targetCount > 0 && drafts.length === targetCount;
+    : drafts.length <= 120;
   const canSubmit =
+    (Boolean(lockedDate) || filtersReady) &&
     drafts.length > 0 &&
     drafts.length <= 120 &&
     uniqueDates &&
     datesAreEligible &&
-    countMatches &&
-    Boolean(reason.trim()) &&
-    reason.length <= 1000 &&
+    selectionWithinLimit &&
     drafts.every((item) => item.date && item.status) &&
     !pending;
   const updatedCounts = projectedCounts(student, drafts);
@@ -1018,23 +1154,23 @@ function CorrectionDialog({
     ? eligibleDays.find((day) => day.date === lockedDate)
     : undefined;
   const formId = "rapor-class-correction-form";
-  const countMessage = !candidateDays.length
-    ? "Tidak ada tanggal kandidat untuk status tujuan ini."
-    : targetCount < 1
-      ? "Masukkan jumlah tanggal minimal 1."
-      : drafts.length < targetCount
-        ? "Pilih " + String(targetCount - drafts.length) + " tanggal lagi."
-        : drafts.length > targetCount
-          ? "Hapus " + String(drafts.length - targetCount) + " pilihan atau naikkan jumlah tanggal."
-          : "Jumlah terpenuhi. Hapus pilihan atau naikkan jumlah untuk memilih tanggal lain.";
+  const countMessage = sameSourceAndTarget
+    ? "Status saat ini dan tujuan sama. Pilih status tujuan lain sebelum memilih tanggal."
+    : !candidateDays.length
+      ? "Tidak ada tanggal yang cocok dengan status dan periode yang dipilih."
+      : candidateDays.length > 120
+        ? "Lebih dari 120 tanggal cocok. Pilih satu bulan atau pilih tanggal secara manual (maksimal 120 per simpan)."
+        : drafts.length
+          ? String(drafts.length) + " tanggal dipilih untuk dikoreksi."
+          : "Pilih tanggal yang ingin dikoreksi. Tidak ada tanggal yang dipilih otomatis.";
 
   function toggleCandidate(day: RaporClassDay, checked: boolean) {
     setDrafts((current) => {
       if (checked) {
         if (
           current.some((item) => item.date === day.date) ||
-          targetCount < 1 ||
-          current.length >= Math.min(targetCount, 120)
+          current.length >= 120 ||
+          !candidateDays.some((candidate) => candidate.date === day.date)
         ) {
           return current;
         }
@@ -1044,6 +1180,23 @@ function CorrectionDialog({
       }
       return current.filter((item) => item.date !== day.date);
     });
+  }
+
+  function toggleAllCandidateDays(checked: boolean) {
+    setDrafts((current) => {
+      const candidateDateSet = new Set(candidateDays.map((day) => day.date));
+      const remaining = current.filter((item) => !candidateDateSet.has(item.date));
+      if (!checked || candidateDays.length > 120) return remaining;
+      return candidateDays.map((day) => ({
+        date: day.date,
+        status: targetStatus,
+      }));
+    });
+  }
+
+  function resetFilteredSelection() {
+    setDrafts([]);
+    setHoverSuppressedDates(new Set());
   }
 
   function clearCandidateHoverSuppression(date: string) {
@@ -1091,7 +1244,11 @@ function CorrectionDialog({
             ) : (
               <Save className="size-4" aria-hidden="true" />
             )}
-            {pending ? "Menyimpan…" : "Simpan " + String(drafts.length) + " koreksi"}
+            {pending
+              ? "Menyimpan…"
+              : !lockedDate && !filtersReady
+                ? "Pilih 3 filter"
+                : "Simpan " + String(drafts.length) + " koreksi"}
           </Button>
         </div>
       }
@@ -1158,136 +1315,169 @@ function CorrectionDialog({
           </section>
         ) : (
           <div className="grid gap-4">
-            <section className="rounded-2xl border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-950/40 sm:p-4">
-              <div className="mb-3">
-                <h3 className="font-semibold text-slate-900 dark:text-white">Susun koreksi dari jumlah tanggal</h3>
+            <section className="min-w-0 rounded-2xl border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-950/40 sm:p-4">
+              <div className="mb-4">
+                <h3 className="font-semibold text-slate-900 dark:text-white">Pilih tanggal koreksi</h3>
                 <p className="mt-1 text-sm leading-5 text-slate-600 dark:text-slate-300">
-                  Tentukan status dan jumlah hari, lalu pilih tanggal yang benar-benar akan diubah. Tidak ada tanggal yang dipilih otomatis.
+                  Saring tanggal berdasarkan status dan bulan, lalu pilih hanya tanggal yang benar-benar akan diubah.
                 </p>
               </div>
-              <div className="grid min-w-0 grid-cols-2 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(8rem,0.55fr)]">
+              <div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                <RaporFilterField id="rapor-correction-source-status" label="Status saat ini">
+                  <RadixSelectField
+                    id="rapor-correction-source-status"
+                    value={sourceFilter}
+                    onValueChange={(value) => {
+                      setSourceFilter(value as CorrectionSourceFilter);
+                      resetFilteredSelection();
+                    }}
+                    disabled={pending}
+                    placeholder="Pilih status awal"
+                    options={SOURCE_FILTER_OPTIONS}
+                  />
+                </RaporFilterField>
                 <RaporFilterField id="rapor-correction-target-status" label="Status tujuan">
                   <RadixSelectField
                     id="rapor-correction-target-status"
                     value={targetStatus}
                     onValueChange={(value) => {
-                      const nextStatus = value as CorrectionStatus;
-                      setTargetStatus(nextStatus);
-                      setDrafts([]);
-                      const availableCount = eligibleDays.filter(
-                        (day) => effectiveDayStatus(day) !== nextStatus,
-                      ).length;
-                      setTargetCount((current) => Math.min(current, availableCount, 120));
+                      setTargetStatus(value as CorrectionStatus);
+                      resetFilteredSelection();
                     }}
                     disabled={pending}
-                    placeholder="Pilih status"
+                    placeholder="Pilih status tujuan"
                     options={STATUS_OPTIONS}
                   />
                 </RaporFilterField>
-                <RaporFilterField id="rapor-correction-target-count" label="Jumlah tanggal">
-                  <Input
-                    id="rapor-correction-target-count"
-                    type="number"
-                    min={1}
-                    max={Math.min(candidateDays.length, 120)}
-                    step={1}
-                    value={targetCount || ""}
-                    onChange={(event) => {
-                      const rawValue = event.currentTarget.value;
-                      const maxCount = Math.min(candidateDays.length, 120);
-                      const nextCount = rawValue
-                        ? Math.min(Math.max(0, Math.floor(Number(rawValue) || 0)), maxCount)
-                        : 0;
-                      setTargetCount(nextCount);
-                      if (nextCount > 0) {
-                        setDrafts((current) =>
-                          current.length > nextCount ? current.slice(0, nextCount) : current,
-                        );
-                      }
+                <RaporFilterField id="rapor-correction-month" label="Periode rincian">
+                  <RadixSelectField
+                    id="rapor-correction-month"
+                    value={monthFilter}
+                    onValueChange={(value) => {
+                      setMonthFilter(value);
+                      resetFilteredSelection();
                     }}
-                    disabled={pending || candidateDays.length === 0}
-                    aria-describedby="rapor-correction-count-help"
-                    className="h-14 rounded-[1.25rem] px-4 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                    disabled={pending}
+                    placeholder="Pilih bulan"
+                    options={[
+                      { value: "all", label: "Semua bulan" },
+                      ...availableMonths,
+                    ]}
                   />
                 </RaporFilterField>
               </div>
-              <p id="rapor-correction-count-help" className="mt-2 text-xs leading-5 text-slate-500 dark:text-slate-400">
-                {candidateDays.length
-                  ? String(candidateDays.length) + " tanggal terverifikasi memiliki status berbeda dari " + reportStatusLabel(targetStatus) + ". Maksimal 120 tanggal per simpan."
-                  : "Tidak ada tanggal terverifikasi yang statusnya berbeda dari tujuan ini. Pilih status lain atau periksa riwayat membership dan penugasan Walas."}
+              <p className="mt-2 text-xs leading-5 text-slate-500 dark:text-slate-400" role="status">
+                {filtersReady
+                  ? "Mengubah filter akan mengosongkan pilihan tanggal agar yang disimpan selalu terlihat. Maksimal 120 tanggal per simpan."
+                  : "Pilih status saat ini, status tujuan, dan periode rincian untuk menampilkan tanggal kandidat."}
               </p>
+
+              {filtersReady ? (
+              <div className="mt-4 border-t border-slate-200 pt-4 dark:border-slate-800">
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                  <p className="font-semibold text-slate-900 dark:text-white">Tanggal kandidat</p>
+                  <span className="text-xs font-semibold text-slate-500 dark:text-slate-400" role="status">
+                    {drafts.length} dipilih · {candidateDays.length} sesuai filter
+                  </span>
+                </div>
+                <label
+                  htmlFor="rapor-correction-select-all"
+                  className={"mb-2 inline-flex min-h-8 items-center gap-3 text-sm font-semibold text-slate-800 dark:text-slate-100 " +
+                    (pending || candidateDays.length === 0 || candidateDays.length > 120
+                      ? "cursor-not-allowed opacity-60"
+                      : "cursor-pointer")}
+                >
+                  <input
+                    id="rapor-correction-select-all"
+                    type="checkbox"
+                    checked={allCandidateDaysSelected}
+                    ref={(element) => {
+                      if (element) {
+                        element.indeterminate =
+                          someCandidateDaysSelected && !allCandidateDaysSelected;
+                      }
+                    }}
+                    aria-checked={
+                      someCandidateDaysSelected && !allCandidateDaysSelected
+                        ? "mixed"
+                        : allCandidateDaysSelected
+                    }
+                    disabled={pending || candidateDays.length === 0 || candidateDays.length > 120}
+                    onChange={(event) => toggleAllCandidateDays(event.currentTarget.checked)}
+                    aria-label="Pilih semua tanggal kandidat yang sesuai filter"
+                    aria-describedby="rapor-correction-selection-message"
+                    className="size-4 shrink-0 accent-primary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/30 disabled:cursor-not-allowed"
+                  />
+                  Pilih semua tanggal tampil
+                </label>
+                {candidateDays.length ? (
+                  <div className="max-h-64 space-y-1 overflow-y-auto overscroll-contain rounded-xl border border-slate-100 p-1.5 dark:border-slate-800">
+                    {candidateDays.map((day) => {
+                      const checked = selectedDates.has(day.date);
+                      const hoverSuppressed = hoverSuppressedDates.has(day.date);
+                      const disabledAtLimit = !checked && drafts.length >= 120;
+                      return (
+                        <label
+                          key={day.date}
+                          onPointerLeave={() => clearCandidateHoverSuppression(day.date)}
+                          className={"flex items-start gap-3 rounded-lg border px-3 py-2.5 transition-colors " +
+                            (disabledAtLimit ? "cursor-not-allowed opacity-50 " : "cursor-pointer ") +
+                            (checked
+                              ? "border-emerald-200 bg-emerald-50/70 dark:border-emerald-900 dark:bg-emerald-950/35 "
+                              : "border-transparent ") +
+                            (!hoverSuppressed && !disabledAtLimit
+                              ? checked
+                                ? "hover:border-emerald-300 hover:bg-emerald-100/80 dark:hover:border-emerald-800 dark:hover:bg-emerald-950/55"
+                                : "hover:bg-slate-50 dark:hover:bg-slate-900"
+                              : "")}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            disabled={pending || disabledAtLimit}
+                            onChange={(event) => {
+                              setHoverSuppressedDates((current) =>
+                                new Set(current).add(day.date),
+                              );
+                              toggleCandidate(day, event.currentTarget.checked);
+                            }}
+                            className="mt-1 size-4 shrink-0 accent-primary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/30"
+                            aria-label={"Pilih " + formatRaporDate(day.date) + ", status saat ini " + reportStatusLabel(effectiveDayStatus(day))}
+                          />
+                          <span className="min-w-0 flex-1">
+                            <span className="block font-medium text-slate-900 dark:text-white">{formatRaporDate(day.date)}</span>
+                            <span className="mt-0.5 block text-xs text-slate-600 dark:text-slate-300">
+                              Status efektif: {reportStatusLabel(effectiveDayStatus(day))} · Sumber: {daySourceLabel(day)}
+                            </span>
+                          </span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <p className="rounded-xl border border-dashed border-slate-300 px-3 py-4 text-sm text-slate-600 dark:border-slate-700 dark:text-slate-300">
+                    {sameSourceAndTarget
+                      ? "Status saat ini sama dengan status tujuan. Pilih status tujuan lain."
+                      : "Belum ada tanggal terverifikasi yang cocok dengan filter ini."}
+                  </p>
+                )}
+                <p
+                  id="rapor-correction-selection-message"
+                  className={"mt-2 text-xs leading-5 " +
+                    (sameSourceAndTarget || candidateDays.length === 0 || candidateDays.length > 120
+                      ? "text-amber-800 dark:text-amber-200"
+                      : drafts.length > 0
+                        ? "text-emerald-800 dark:text-emerald-200"
+                        : "text-slate-500 dark:text-slate-400")}
+                  role="status"
+                >
+                  {countMessage}
+                </p>
+              </div>
+              ) : null}
             </section>
 
-            <fieldset className="min-w-0 rounded-2xl border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-950/40 sm:p-4">
-              <legend className="sr-only">Tanggal kandidat</legend>
-              <p aria-hidden="true" className="mb-2 px-1 font-semibold text-slate-900 dark:text-white">
-                Tanggal kandidat
-              </p>
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <p className="text-sm text-slate-600 dark:text-slate-300">
-                  Pilih tanggal dengan status asal yang terverifikasi untuk diubah.
-                </p>
-                <span className="text-xs font-semibold text-slate-500 dark:text-slate-400" role="status">
-                  {drafts.length} dari {targetCount || 0} dipilih
-                </span>
-              </div>
-              {candidateDays.length ? (
-                <div className="max-h-64 space-y-1 overflow-y-auto overscroll-contain rounded-xl border border-slate-100 p-1.5 dark:border-slate-800">
-                  {candidateDays.map((day) => {
-                    const checked = selectedDates.has(day.date);
-                    const hoverSuppressed = hoverSuppressedDates.has(day.date);
-                    const disabledAtLimit =
-                      !checked &&
-                      (targetCount < 1 || drafts.length >= targetCount || drafts.length >= 120);
-                    return (
-                      <label
-                        key={day.date}
-                        onPointerLeave={() => clearCandidateHoverSuppression(day.date)}
-                        className={"flex items-start gap-3 rounded-lg border px-3 py-2.5 transition-colors " +
-                          (disabledAtLimit ? "cursor-not-allowed opacity-50 " : "cursor-pointer ") +
-                          (checked
-                            ? "border-emerald-200 bg-emerald-50/70 dark:border-emerald-900 dark:bg-emerald-950/35 "
-                            : "border-transparent ") +
-                          (!hoverSuppressed && !disabledAtLimit
-                            ? checked
-                              ? "hover:border-emerald-300 hover:bg-emerald-100/80 dark:hover:border-emerald-800 dark:hover:bg-emerald-950/55"
-                              : "hover:bg-slate-50 dark:hover:bg-slate-900"
-                            : "")}
-                      >
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          disabled={pending || disabledAtLimit}
-                          onChange={(event) => {
-                            setHoverSuppressedDates((current) =>
-                              new Set(current).add(day.date),
-                            );
-                            toggleCandidate(day, event.currentTarget.checked);
-                          }}
-                          className="mt-1 size-4 shrink-0 accent-emerald-700 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-emerald-500/30"
-                          aria-label={"Pilih " + formatRaporDate(day.date) + ", status saat ini " + reportStatusLabel(effectiveDayStatus(day))}
-                        />
-                        <span className="min-w-0 flex-1">
-                          <span className="block font-medium text-slate-900 dark:text-white">{formatRaporDate(day.date)}</span>
-                          <span className="mt-0.5 block text-xs text-slate-600 dark:text-slate-300">
-                            Status efektif: {reportStatusLabel(effectiveDayStatus(day))} · Sumber: {daySourceLabel(day)}
-                          </span>
-                        </span>
-                      </label>
-                    );
-                  })}
-                </div>
-              ) : (
-                <p className="rounded-xl border border-dashed border-slate-300 px-3 py-4 text-sm text-slate-600 dark:border-slate-700 dark:text-slate-300">
-                  Belum ada tanggal yang dapat dipilih untuk status tujuan ini.
-                </p>
-              )}
-              <p className={"mt-2 text-xs " + (countMatches ? "text-emerald-800 dark:text-emerald-200" : "text-amber-800 dark:text-amber-200")} role="status">
-                {countMessage}
-              </p>
-            </fieldset>
-
-            {drafts.length > 0 && (
+            {filtersReady && drafts.length > 0 && (
               <section className="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-3 dark:border-emerald-900 dark:bg-emerald-950/20 sm:p-4">
                 <div className="mb-3">
                   <h3 className="font-semibold text-slate-900 dark:text-white">Pratinjau perubahan</h3>
@@ -1353,31 +1543,11 @@ function CorrectionDialog({
           </div>
         )}
 
-        {error && (
+        {(lockedDate || filtersReady) && error && (
           <ErrorPanel
             message={error + " · Jika permintaan belum tersimpan, kirim ulang payload yang sama agar tidak menambah hitungan."}
           />
         )}
-        <RaporFilterField
-          id="rapor-correction-reason"
-          label={<>Alasan koreksi <span className="text-rose-600">*</span></>}
-        >
-          <Textarea
-            id="rapor-correction-reason"
-            value={reason}
-            onChange={(event) => setReason(event.currentTarget.value)}
-            disabled={pending}
-            required
-            maxLength={1000}
-            rows={3}
-            placeholder="Jelaskan dasar koreksi absen pagi ini. Contoh: tercatat Alfa, tetapi Walas telah memverifikasi kehadiran melalui catatan kelas."
-            aria-describedby="rapor-correction-reason-help"
-            className="mt-2 min-h-24 rounded-[1.25rem] px-4 py-3"
-          />
-          <p id="rapor-correction-reason-help" className="mt-2 text-xs leading-5 text-slate-500 dark:text-slate-400">
-            Alasan ini dicatat pada setiap tanggal yang dipilih. Jangan masukkan data pribadi sensitif; catatan absensi asli tetap utuh.
-          </p>
-        </RaporFilterField>
       </form>
     </PremiumModal>
   );

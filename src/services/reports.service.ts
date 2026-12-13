@@ -5,7 +5,7 @@ import type {
   RaporHomeroomResponse,
   RaporSubjectRecap,
   TeacherRaporOptions,
-} from "@/types/rapor";
+} from "@/types/reports";
 import { getUserErrorMessage } from "@/lib/user-error-message";
 
 type ApiEnvelope<T> = { success: boolean; message: string; data: T };
@@ -18,6 +18,7 @@ export async function getTeacherRaporOptions() {
   try {
     const response = await apiClient.get<ApiEnvelope<TeacherRaporOptions>>(
       "/teacher/rapor/options",
+      { skipGlobalSystemStatusHandling: true },
     );
     return response.data.data;
   } catch (error) {
@@ -34,7 +35,7 @@ export async function getTeacherRaporSubjectRecap(params: {
   try {
     const response = await apiClient.get<ApiEnvelope<RaporSubjectRecap>>(
       "/teacher/rapor/mapel",
-      { params },
+      { params, skipGlobalSystemStatusHandling: true },
     );
     return response.data.data;
   } catch (error) {
@@ -51,7 +52,7 @@ export async function getTeacherRaporHomeroom(params?: {
   try {
     const response = await apiClient.get<ApiEnvelope<RaporHomeroomResponse>>(
       "/teacher/rapor/kelas",
-      { params },
+      { params, skipGlobalSystemStatusHandling: true },
     );
     return response.data.data;
   } catch (error) {
@@ -68,7 +69,9 @@ export async function createTeacherRaporClassCorrections(
         request_id: string;
         corrections: RaporClassCorrectionHistory[];
       }>
-    >("/teacher/rapor/kelas/koreksi", payload);
+    >("/teacher/rapor/kelas/koreksi", payload, {
+      skipGlobalSystemStatusHandling: true,
+    });
     return response.data.data;
   } catch (error) {
     throw new Error(getErrorMessage(error));

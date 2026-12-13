@@ -7,7 +7,7 @@ test("a dual-role Walas gets Rapor Kelas and keeps the legacy Mapel recap", asyn
   api,
 }) => {
   await signedIn(sessions.teacher);
-  await page.goto("/dashboard/teacher/rapor");
+  await page.goto("/dashboard/teacher/reports");
 
   await expect(
     page.getByRole("link", { name: "Rapor", exact: true }),
@@ -28,15 +28,15 @@ test("the retired Rapor Mapel URL routes to Rapor Kelas without reading Mapel da
   api,
 }) => {
   await signedIn(sessions.teacher);
-  await page.goto("/dashboard/teacher/rapor/mapel");
+  await page.goto("/dashboard/teacher/rapor/mapel?school_year_id=synthetic#summary");
 
-  await expect(page).toHaveURL(/\/dashboard\/teacher\/rapor\/kelas$/);
+  await expect(page).toHaveURL(/\/dashboard\/teacher\/reports\/class\?school_year_id=synthetic#summary$/);
   await expect(page.getByRole("heading", { name: "Rincian per siswa" })).toBeVisible();
   expect(api.count("GET", "/teacher/rapor/mapel")).toBe(0);
   expect(api.count("GET", "/teacher/subject/recap")).toBe(0);
 });
 
-test("Rapor Kelas correction sends a dated report-only batch with reason", async ({
+test("Rapor Kelas correction sends a dated batch without requiring a reason", async ({
   page,
   signedIn,
   api,
@@ -46,7 +46,7 @@ test("Rapor Kelas correction sends a dated report-only batch with reason", async
     corrections: [],
   });
   await signedIn(sessions.teacher);
-  await page.goto("/dashboard/teacher/rapor/kelas");
+  await page.goto("/dashboard/teacher/reports/class");
 
   await expect(
     page.getByRole("heading", { name: "Rincian per siswa" }),
@@ -54,9 +54,6 @@ test("Rapor Kelas correction sends a dated report-only batch with reason", async
   await page.getByText("Siswa Sintetis", { exact: true }).click();
   await page.getByRole("button", { name: "Koreksi", exact: true }).click();
   await page.getByRole("checkbox", { name: /Pilih 29 September 2026/ }).check();
-  await page
-    .getByRole("textbox", { name: /Alasan koreksi/ })
-    .fill("Catatan buku absen sintetis");
   await page.getByRole("button", { name: "Simpan 1 koreksi" }).click();
 
   await expect
@@ -72,7 +69,6 @@ test("Rapor Kelas correction sends a dated report-only batch with reason", async
     corrections: Array<{
       attendance_date: string;
       status: string;
-      reason: string;
     }>;
   };
   expect(request.request_id).toMatch(/^[0-9a-f-]{36}$/i);
@@ -85,7 +81,6 @@ test("Rapor Kelas correction sends a dated report-only batch with reason", async
     {
       attendance_date: "2026-09-29",
       status: "hadir",
-      reason: "Catatan buku absen sintetis",
     },
   ]);
   expect(api.count("GET", "/teacher/homeroom/attendance")).toBe(0);
@@ -107,9 +102,9 @@ test("a teacher with Mapel only cannot open Rapor Kelas or gets a Rapor entry", 
     ],
   };
   await signedIn(sessions.teacher);
-  await page.goto("/dashboard/teacher/rapor");
+  await page.goto("/dashboard/teacher/reports");
 
-  await expect(page).toHaveURL(/\/dashboard\/teacher\/rapor$/);
+  await expect(page).toHaveURL(/\/dashboard\/teacher\/reports$/);
   await expect(
     page.getByText("Rapor Kelas hanya tersedia untuk Wali Kelas dengan penugasan yang dapat diverifikasi.", { exact: true }),
   ).toBeVisible();
@@ -133,9 +128,9 @@ test("a Walas only account is routed to class Rapor without Mapel scope", async 
     subject_assignments: [],
   };
   await signedIn(sessions.teacher);
-  await page.goto("/dashboard/teacher/rapor");
+  await page.goto("/dashboard/teacher/reports");
 
-  await expect(page).toHaveURL(/\/dashboard\/teacher\/rapor\/kelas$/);
+  await expect(page).toHaveURL(/\/dashboard\/teacher\/reports\/class$/);
   await expect(
     page
       .getByRole("navigation", { name: "Bagian Rapor" })

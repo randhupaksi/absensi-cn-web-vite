@@ -1,10 +1,11 @@
 import { WalasShell } from "@/features/staff/components/homeroom-shell";
-import { ErrorPanel, RAPOR_KELAS } from "@/features/staff/rapor/shared";
-import { getTeacherRaporOptions } from "@/services/rapor.service";
+import { ErrorPanel, RAPOR_KELAS } from "@/features/staff/reports/shared";
+import { getTeacherRaporOptions } from "@/services/reports.service";
 import { useQuery } from "@tanstack/react-query";
-import { Navigate } from "react-router-dom";
+import { Navigate, useLocation } from "react-router-dom";
 
 export function RaporHomePage() {
+  const { search, hash } = useLocation();
   const optionsQuery = useQuery({
     queryKey: ["teacher-rapor-options"],
     queryFn: getTeacherRaporOptions,
@@ -35,7 +36,12 @@ export function RaporHomePage() {
           );
         }
 
-        return <Navigate replace to={RAPOR_KELAS} />;
+        return (
+          <Navigate
+            replace
+            to={{ pathname: RAPOR_KELAS, search, hash }}
+          />
+        );
       }}
     </WalasShell>
   );

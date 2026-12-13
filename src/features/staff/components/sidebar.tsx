@@ -170,8 +170,8 @@ function resolveStaffSidebarActivePath(pathname: string) {
   ) {
     return "/dashboard/teacher/subject/history";
   }
-  if (pathname.startsWith("/dashboard/teacher/rapor/")) {
-    return "/dashboard/teacher/rapor";
+  if (pathname.startsWith("/dashboard/teacher/reports/")) {
+    return "/dashboard/teacher/reports";
   }
   return pathname;
 }
@@ -214,7 +214,7 @@ export const adminSidebarItems = [
 export const walasSidebarItems = [
   { label: "Dashboard", href: "/dashboard/teacher", icon: LayoutDashboard },
   {
-    label: "Siswa Kelas",
+    label: "Daftar Siswa",
     href: "/dashboard/teacher/homeroom/students",
     icon: Users,
   },
@@ -254,7 +254,7 @@ export function buildWalasSidebarItems(opts: {
     items.push(
       { label: "Dashboard", href: "/dashboard/teacher", icon: LayoutDashboard },
       {
-        label: "Siswa Kelas",
+        label: "Daftar Siswa",
         href: "/dashboard/teacher/homeroom/students",
         icon: Users,
       },
@@ -299,7 +299,7 @@ export function buildTeacherWorkspaceSidebarItems(opts: {
   if (opts.isHomeroomTeacher) {
     items.push(
       {
-        label: "Siswa Kelas",
+        label: "Daftar Siswa",
         href: "/dashboard/teacher/homeroom/students",
         icon: Users,
       },
@@ -323,7 +323,7 @@ export function buildTeacherWorkspaceSidebarItems(opts: {
   if (opts.isHomeroomTeacher) {
     items.push({
       label: "Rapor",
-      href: "/dashboard/teacher/rapor",
+      href: "/dashboard/teacher/reports",
       icon: FileSpreadsheet,
     });
   }

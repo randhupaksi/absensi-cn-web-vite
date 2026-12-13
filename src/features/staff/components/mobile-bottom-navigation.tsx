@@ -1,4 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, type CSSProperties } from "react";
+import { FileSpreadsheet } from "lucide-react";
 import { AppLink } from "@/components/router/app-link";
 import type { DashboardRole } from "@/types/auth";
 import type { StaffSidebarItem } from "./sidebar";
@@ -16,6 +17,7 @@ const NAVIGATION_TOP_EDGE = 30;
 const NAVIGATION_ACTIVE_NOTCH_DEPTH = 59;
 const NAVIGATION_ACTIVE_NOTCH_HALF_WIDTH = 50;
 const NAVIGATION_ACTIVE_NOTCH_CONTROL_OFFSET = 18;
+const indicatorPositions = new Map<string, number>();
 
 function animatePower3Out(
   from: number,
@@ -54,7 +56,7 @@ const roleNavigationPriority: Record<DashboardRole, string[]> = {
   ],
   walas: [
     "/dashboard/teacher",
-    "/dashboard/teacher/rapor",
+    "/dashboard/teacher/reports",
     "/dashboard/teacher/homeroom/submissions",
     "/dashboard/teacher/support",
     "/dashboard/teacher/announcements",
@@ -130,17 +132,19 @@ function getMobileLabel(item: StaffSidebarItem) {
   const href = item.href;
   if (href.endsWith("/analytics")) return "Analitik";
   if (href.endsWith("/teachers")) return "Guru";
+  if (href.endsWith("/homeroom/students")) return "Daftar Siswa";
   if (href.endsWith("/students") || href.endsWith("/bk/students")) {
     return "Siswa";
   }
   if (href.endsWith("/subject/history")) return "Sesi Mapel";
-  if (href.endsWith("/subject/recap")) return "Rekap Mapel";
+  if (href.endsWith("/subject/recap")) return "Rekap";
   if (href.endsWith("/history")) return "Histori";
   if (href.endsWith("/profile")) return "Profil";
   if (href.endsWith("/support")) return "Bantuan";
   if (href.endsWith("/announcements")) return "Pengumuman";
-  if (href.endsWith("/rapor")) return "Rapor";
+  if (href.startsWith("/dashboard/teacher/reports")) return "Rapor";
   if (href.endsWith("/submissions")) return "Pengajuan";
+  if (href.endsWith("/homeroom/attendance")) return "Absen Kelas";
   if (href.endsWith("/attendance")) return "Absensi";
   if (href.endsWith("/counseling")) return "Konseling";
   if (
@@ -154,6 +158,11 @@ function getMobileLabel(item: StaffSidebarItem) {
 }
 
 function selectNavigationItems(role: DashboardRole, items: StaffSidebarItem[]) {
+  if (role === "walas") {
+    const teacherItems = selectTeacherPrimaryItems(items);
+    if (teacherItems) return teacherItems;
+  }
+
   const priority = roleNavigationPriority[role];
   const byPath = new Map(items.map((item) => [normalizePath(item.href), item]));
   const prioritized = priority
@@ -191,6 +200,58 @@ function selectNavigationItems(role: DashboardRole, items: StaffSidebarItem[]) {
   return selected.slice(0, 5);
 }
 
+function selectTeacherPrimaryItems(items: StaffSidebarItem[]) {
+  const byPath = new Map(items.map((item) => [normalizePath(item.href), item]));
+  const walasStudentsPath = "/dashboard/teacher/homeroom/students";
+  const walasAttendancePath = "/dashboard/teacher/homeroom/attendance";
+  const mapelHistoryPath = "/dashboard/teacher/subject/history";
+  const isWalas =
+    byPath.has(walasStudentsPath) && byPath.has(walasAttendancePath);
+  const isMapel = byPath.has(mapelHistoryPath);
+
+  if (!isWalas && !isMapel) return undefined;
+
+  const item = (href: string, label: string) => {
+    const existing = byPath.get(normalizePath(href));
+    return existing ? { ...existing, label } : undefined;
+  };
+  const reportItem = isWalas
+    ? item("/dashboard/teacher/reports", "Rapor")
+    : {
+        label: "Rapor",
+        href: "/dashboard/teacher/reports/subject",
+        icon: FileSpreadsheet,
+      };
+
+  const orderedItems = isWalas && isMapel
+    ? [
+        item(walasAttendancePath, "Absen Kelas"),
+        item(mapelHistoryPath, "Sesi Mapel"),
+        item("/dashboard/teacher", "Beranda"),
+        item("/dashboard/teacher/homeroom/submissions", "Pengajuan"),
+        reportItem,
+      ]
+    : isWalas
+      ? [
+          item(walasStudentsPath, "Daftar Siswa"),
+          item(walasAttendancePath, "Absen Kelas"),
+          item("/dashboard/teacher", "Beranda"),
+          item("/dashboard/teacher/homeroom/submissions", "Pengajuan"),
+          reportItem,
+        ]
+      : [
+          item(mapelHistoryPath, "Sesi Mapel"),
+          item("/dashboard/teacher/subject/recap", "Rekap"),
+          item("/dashboard/teacher", "Beranda"),
+          reportItem,
+          item("/dashboard/teacher/announcements", "Pengumuman"),
+        ];
+
+  return orderedItems.filter(
+    (entry): entry is StaffSidebarItem => Boolean(entry),
+  );
+}
+
 export function MobileBottomNavigation({
   role,
   items,
@@ -199,8 +260,9 @@ export function MobileBottomNavigation({
 }: MobileBottomNavigationProps) {
   const navigationRef = useRef<HTMLElement>(null);
   const activeIndicatorRef = useRef<HTMLSpanElement>(null);
-  const indicatorPositionRef = useRef(0);
   const links = useMemo(() => selectNavigationItems(role, items), [items, role]);
+  const navigationKey = `${role}:${links.map((item) => normalizePath(item.href)).join("|")}`;
+  const indicatorPositionRef = useRef(indicatorPositions.get(navigationKey) ?? 0);
   const activeIndex = links.findIndex((item) => isItemActive(pathname, item));
   const itemCount = links.length;
   const slotCount = Math.max(itemCount, 1);
@@ -209,47 +271,13 @@ export function MobileBottomNavigation({
   const ActiveIcon = activeItem?.icon;
 
   useLayoutEffect(() => {
-    const navigation = navigationRef.current;
-    if (!navigation) return;
-
-    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const mobileQuery = window.matchMedia("(max-width: 1023px)");
-    let cancelEntrance: (() => void) | undefined;
-
-    const playEntrance = () => {
-      cancelEntrance?.();
-      if (!mobileQuery.matches || reducedMotion.matches) {
-        navigation.style.transform = "translate3d(0, 0, 0)";
-        return;
-      }
-      const duration = window.matchMedia("(max-width: 767px)").matches
-        ? 660
-        : 780;
-      navigation.style.transform = "translate3d(0, 105%, 0)";
-      cancelEntrance = animatePower3Out(105, 0, duration, (offset) => {
-        navigation.style.transform = `translate3d(0, ${offset}%, 0)`;
-      });
-    };
-
-    playEntrance();
-    mobileQuery.addEventListener("change", playEntrance);
-    reducedMotion.addEventListener("change", playEntrance);
-
-    return () => {
-      mobileQuery.removeEventListener("change", playEntrance);
-      reducedMotion.removeEventListener("change", playEntrance);
-      cancelEntrance?.();
-      navigation.style.removeProperty("transform");
-    };
-  }, []);
-
-  useLayoutEffect(() => {
     const indicator = activeIndicatorRef.current;
     if (!indicator || activeIndex < 0) return;
 
     const targetPosition = activeIndex * 100;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       indicatorPositionRef.current = targetPosition;
+      indicatorPositions.set(navigationKey, targetPosition);
       indicator.style.transform = `translate3d(${targetPosition}%, 0.1rem, 0)`;
       return;
     }
@@ -263,10 +291,11 @@ export function MobileBottomNavigation({
       duration,
       (position) => {
         indicatorPositionRef.current = position;
+        indicatorPositions.set(navigationKey, position);
         indicator.style.transform = `translate3d(${position}%, 0.1rem, 0)`;
       },
     );
-  }, [activeIndex]);
+  }, [activeIndex, navigationKey]);
 
   useLayoutEffect(() => {
     const desktopQuery = window.matchMedia("(min-width: 1024px)");
@@ -319,7 +348,7 @@ export function MobileBottomNavigation({
           aria-hidden="true"
           className="mobile-bottom-navigation__active-indicator"
           hidden={!activeItem}
-          style={{ transform: "translate3d(0, 0.1rem, 0)" }}
+          style={{ transform: `translate3d(${indicatorPositionRef.current}%, 0.1rem, 0)` }}
         >
           <span className="mobile-bottom-navigation__active-ring">
             <span className="mobile-bottom-navigation__active-disc">

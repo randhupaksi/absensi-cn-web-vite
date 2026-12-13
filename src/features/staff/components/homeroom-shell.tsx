@@ -48,9 +48,9 @@ export function resolveWalasSectionTitle(pathname: string): string {
     return "Sesi Mapel";
   if (pathname.startsWith("/dashboard/teacher/subject/recap"))
     return "Rekap Mapel";
-  if (pathname.startsWith("/dashboard/teacher/rapor/kelas"))
+  if (pathname.startsWith("/dashboard/teacher/reports/class"))
     return "Rapor Kelas";
-  if (pathname.startsWith("/dashboard/teacher/rapor")) return "Rapor";
+  if (pathname.startsWith("/dashboard/teacher/reports")) return "Rapor";
   if (pathname.startsWith("/dashboard/teacher/subject/session"))
     return "Sesi Mapel";
   if (pathname.startsWith("/dashboard/teacher/subject"))
