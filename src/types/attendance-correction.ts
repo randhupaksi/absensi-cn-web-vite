@@ -27,6 +27,7 @@ export type AttendanceCorrectionCandidate = {
 export type AttendanceCorrectionTicketSummary = {
   id: string;
   student_name?: string;
+  homeroom_teacher_name?: string;
   class_id: string;
   class_name: string;
   school_year_id: string;
@@ -69,6 +70,7 @@ export type AttendanceCorrectionTicketDetail = {
   ticket: AttendanceCorrectionTicketSummary;
   items: AttendanceCorrectionTicketItem[];
   comments: AttendanceCorrectionComment[];
+  live_token?: string;
 };
 
 export type AttendanceCorrectionCandidatesResponse = {

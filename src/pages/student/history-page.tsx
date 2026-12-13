@@ -220,31 +220,43 @@ export function StudentHistoryPage() {
                 </div>
               </div>
 
-              <div className="mt-6 grid grid-cols-2 items-start gap-3 sm:mt-7 sm:gap-4 xl:grid-cols-4">
-                <KpiCard
-                  label="Total Absensi"
-                  value={String(stats?.total_attendance ?? 0)}
-                  icon={CalendarCheck}
-                  accentClass="bg-emerald-100 text-emerald-700"
-                />
-                <KpiCard
-                  label="Hadir"
-                  value={String(stats?.present ?? 0)}
-                  icon={CheckCircle2}
-                  accentClass="bg-sky-100 text-sky-700"
-                />
-                <KpiCard
-                  label="Alfa"
-                  value={String(stats?.alpha ?? 0)}
-                  icon={ShieldAlert}
-                  accentClass="bg-rose-100 text-rose-700"
-                />
-                <KpiCard
-                  label="Pengajuan"
-                  value={String((stats?.permission ?? 0) + (stats?.sick ?? 0))}
-                  icon={FileText}
-                  accentClass="bg-amber-100 text-amber-700"
-                />
+              <div className="mt-6 rounded-[1.35rem] border border-slate-200 bg-white/65 p-3 dark:border-slate-700 dark:bg-slate-950/25 sm:mt-7 md:rounded-none md:border-0 md:bg-transparent md:p-0">
+                <div className="grid grid-cols-2 items-start gap-3 sm:gap-4 xl:grid-cols-4">
+                  <KpiCard
+                    label="Total Absensi"
+                    value={String(stats?.total_attendance ?? 0)}
+                    icon={CalendarCheck}
+                    accentClass="bg-emerald-100 text-emerald-700"
+                  />
+                  <KpiCard
+                    label="Hadir"
+                    value={String(stats?.present ?? 0)}
+                    icon={CheckCircle2}
+                    accentClass="bg-sky-100 text-sky-700"
+                  />
+                  <KpiCard
+                    label="Alfa"
+                    value={String(stats?.alpha ?? 0)}
+                    icon={ShieldAlert}
+                    accentClass="bg-rose-100 text-rose-700"
+                  />
+                  <KpiCard
+                    label="Pengajuan"
+                    value={String((stats?.permission ?? 0) + (stats?.sick ?? 0))}
+                    icon={FileText}
+                    accentClass="bg-amber-100 text-amber-700"
+                  />
+                  <div className="col-start-2 flex justify-end md:hidden">
+                    <ExportImportActions
+                      className="w-auto [&>button]:h-10 [&>button]:flex-none [&>button]:gap-2 [&>button]:rounded-xl [&>button]:px-3 [&>button]:text-xs [&>button>span]:size-7"
+                      exportAction={{
+                        onClick: () => setReportModalOpen(true),
+                        label: "Export Laporan",
+                        disabled: (history?.attendance.length ?? 0) === 0,
+                      }}
+                    />
+                  </div>
+                </div>
               </div>
             </section>
 
@@ -268,7 +280,7 @@ export function StudentHistoryPage() {
                   ]}
                 />
                 <ExportImportActions
-                  className="ml-auto [&>button]:h-10 [&>button]:flex-none [&>button]:gap-2 [&>button]:rounded-xl [&>button]:px-3 [&>button]:text-xs [&>button>span]:size-7 sm:[&>button]:h-14 sm:[&>button]:rounded-[22px] sm:[&>button]:px-5 sm:[&>button]:text-sm"
+                  className="ml-auto hidden [&>button]:h-10 [&>button]:flex-none [&>button]:gap-2 [&>button]:rounded-xl [&>button]:px-3 [&>button]:text-xs [&>button>span]:size-7 md:flex sm:[&>button]:h-14 sm:[&>button]:rounded-[22px] sm:[&>button]:px-5 sm:[&>button]:text-sm"
                   exportAction={{
                     onClick: () => setReportModalOpen(true),
                     label: "Export Laporan",
@@ -670,10 +682,20 @@ function RaporAttendanceCorrectionNotice({
         timeStyle: "short",
         timeZone: "Asia/Jakarta",
       }).format(appliedAt);
+  const statusTextTone = (status: string) => {
+    const tones: Record<string, string> = {
+      hadir: "!text-emerald-700 dark:!text-emerald-300",
+      izin: "!text-sky-700 dark:!text-sky-300",
+      sakit: "!text-amber-700 dark:!text-amber-300",
+      alfa: "!text-rose-700 dark:!text-rose-300",
+      telat: "!text-orange-700 dark:!text-orange-300",
+    };
+    return `${tones[status.trim().toLowerCase()] ?? "!text-slate-700 dark:!text-slate-200"} font-bold`;
+  };
 
   return (
-    <div className={`${compact ? "mt-1" : "rounded-xl border border-emerald-100 bg-emerald-50/60 p-3 dark:border-emerald-900 dark:bg-emerald-950/25"} text-xs text-emerald-800 dark:text-emerald-200`}>
-      <p className="font-semibold">Dikoreksi Walas · {formatAttendanceStatus(correction.source_status)} → {formatAttendanceStatus(correction.effective_status)}</p>
+    <div className={`${compact ? "inline-flex max-w-full rounded-full border border-slate-300 bg-slate-100 px-3 py-1.5 text-[11px] font-semibold leading-4 text-slate-700 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200" : "rounded-xl border border-emerald-100 bg-emerald-50/60 p-3 dark:border-emerald-900 dark:bg-emerald-950/25 text-emerald-800 dark:text-emerald-200"} text-xs`}>
+      <p className="font-semibold">Dikoreksi Walas · <span className={compact ? statusTextTone(correction.source_status) : undefined}>{formatAttendanceStatus(correction.source_status)}</span> → <span className={compact ? statusTextTone(correction.effective_status) : undefined}>{formatAttendanceStatus(correction.effective_status)}</span></p>
       {correction.digital_conflict ? (
         <p className="mt-1 font-semibold text-amber-700 dark:text-amber-300">
           Konflik data: absensi digital {formatAttendanceStatus(record.status)};
@@ -722,7 +744,7 @@ function AttendanceRow({
       <div>
         <p className="font-semibold text-slate-950">Absensi Harian</p>
         <p className="mt-1 line-clamp-2 text-slate-500">
-          {record.rapor_correction?.reason || record.notes || record.verification_note || "Data absensi siswa"}
+          {record.rapor_correction ? "Pengajuan Koreksi" : record.notes || record.verification_note || "Data absensi siswa"}
         </p>
       </div>
       <div>
@@ -733,12 +755,15 @@ function AttendanceRow({
           {formatHistoryCheckIn(record)}
         </p>
       </div>
-      <div className="flex items-center">
-        <div>
-          <StudentStatusPill status={effectiveAttendanceStatus(record)} />
-          <RaporAttendanceCorrectionNotice record={record} />
-          <AttendanceStatusChangeNotice record={record} compact />
-        </div>
+      <div className="flex h-full items-center">
+        {record.rapor_correction ? (
+          <RaporAttendanceCorrectionNotice record={record} compact />
+        ) : (
+          <div>
+            <StudentStatusPill status={effectiveAttendanceStatus(record)} />
+            <AttendanceStatusChangeNotice record={record} compact />
+          </div>
+        )}
       </div>
       <HistoryValidationCell record={record} />
       <div className="flex justify-center">

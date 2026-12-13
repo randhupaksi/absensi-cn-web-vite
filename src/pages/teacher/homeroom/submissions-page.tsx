@@ -52,10 +52,20 @@ import {
   ShieldAlert,
   Upload,
 } from "lucide-react";
-import { useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { useEffect, useState } from "react";
+import {
+  Link,
+  useLocation,
+  useNavigate,
+  useSearchParams,
+} from "react-router-dom";
 import { toast } from "sonner";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import {
+  ATTENDANCE_CORRECTIONS_TAB,
+  isAttendanceCorrectionsTab,
+  normalizeAttendanceCorrectionsTab,
+} from "@/lib/route-compat";
 
 const WalasPengajuanReportModal = dynamic(
   () =>
@@ -100,7 +110,28 @@ const emptyOverview: StaffHomeroomSubmissionOverview = {
 
 export function WalasSubmissionsPage() {
   const [searchParams] = useSearchParams();
-  return searchParams.get("tab") === "koreksi-absensi" ? (
+  const location = useLocation();
+  const navigate = useNavigate();
+  const tab = searchParams.get("tab");
+
+  useEffect(() => {
+    const normalizedTab = normalizeAttendanceCorrectionsTab(tab);
+    if (normalizedTab && normalizedTab !== tab) {
+      const nextSearchParams = new URLSearchParams(searchParams);
+      nextSearchParams.set("tab", normalizedTab);
+      const nextSearch = nextSearchParams.toString();
+      navigate(
+        {
+          pathname: location.pathname,
+          search: nextSearch ? `?${nextSearch}` : "",
+          hash: location.hash,
+        },
+        { replace: true, state: location.state },
+      );
+    }
+  }, [location, navigate, searchParams, tab]);
+
+  return isAttendanceCorrectionsTab(tab) ? (
     <WalasAttendanceCorrectionRequestsPage />
   ) : (
     <WalasLeaveSubmissionsPage />
@@ -168,6 +199,7 @@ function WalasLeaveSubmissionsPage() {
   const kpiCards = [
     {
       label: "Total Pengajuan",
+      mobileLabel: "Total",
       value: String(counts.total),
       subtitle: "Pengajuan kelas ini",
       icon: FileClock,
@@ -175,6 +207,7 @@ function WalasLeaveSubmissionsPage() {
     },
     {
       label: "Menunggu Tinjauan",
+      mobileLabel: "Menunggu",
       value: String(counts.pending),
       subtitle: "Butuh tanggapan walas",
       icon: ShieldAlert,
@@ -182,6 +215,7 @@ function WalasLeaveSubmissionsPage() {
     },
     {
       label: "Sudah Diterima",
+      mobileLabel: "Diterima",
       value: String(counts.approved),
       subtitle: "Disetujui wali kelas",
       icon: BadgeCheck,
@@ -189,6 +223,7 @@ function WalasLeaveSubmissionsPage() {
     },
     {
       label: "Ada Lampiran",
+      mobileLabel: "Lampiran",
       value: String(counts.with_attachment),
       subtitle: "Bukti terunggah siswa",
       icon: Upload,
@@ -203,14 +238,14 @@ function WalasLeaveSubmissionsPage() {
           <section className="relative overflow-hidden rounded-[30px] border border-white/75 bg-[linear-gradient(180deg,rgba(255,255,255,0.96)_0%,rgba(250,253,252,0.94)_52%,rgba(245,252,249,0.96)_100%)] p-4 sm:p-5 lg:p-6">
             <nav aria-label="Jenis pengajuan Walas" className="mb-5 flex w-full max-w-full items-center gap-1 rounded-2xl border border-slate-200/80 bg-white/75 p-1 sm:mb-6 sm:w-fit sm:rounded-full dark:border-slate-700 dark:bg-slate-900/80">
               <Link to="/dashboard/teacher/homeroom/submissions" aria-current="page" className="inline-flex min-h-10 min-w-0 flex-1 items-center justify-center rounded-full bg-emerald-100 px-3 text-center text-sm font-semibold text-emerald-900 shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 sm:flex-none sm:px-4 dark:bg-emerald-950/50 dark:text-emerald-200">Izin dan Sakit</Link>
-              <Link to="/dashboard/teacher/homeroom/submissions?tab=koreksi-absensi" className="inline-flex min-h-10 min-w-0 flex-1 items-center justify-center rounded-full px-3 text-center text-sm font-semibold text-slate-600 transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 sm:flex-none sm:px-4 dark:text-slate-300 dark:hover:bg-slate-800">Koreksi Absensi</Link>
+              <Link to={`/dashboard/teacher/homeroom/submissions?tab=${ATTENDANCE_CORRECTIONS_TAB}`} className="inline-flex min-h-10 min-w-0 flex-1 items-center justify-center rounded-full px-3 text-center text-sm font-semibold text-slate-600 transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 sm:flex-none sm:px-4 dark:text-slate-300 dark:hover:bg-slate-800">Koreksi Absensi</Link>
             </nav>
             <div className="relative flex flex-col gap-5 border-b border-slate-200/80 pb-5 sm:gap-6">
               <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
                 <div className="space-y-4">
                   <div className="inline-flex items-center gap-2 rounded-full border border-emerald-200/70 bg-white/82 px-3.5 py-2 text-[11px] font-semibold uppercase tracking-[0.22em] text-emerald-800 shadow-[0_10px_24px_rgba(16,185,129,0.08)]">
                     <LayoutPanelTop className="size-3.5" />
-                    Halaman Pengajuan Walas
+                    Halaman Pengajuan <span className="hidden sm:inline">Walas</span>
                   </div>
 
                   <div className="space-y-2">

@@ -165,7 +165,7 @@ test("Walas can approve exactly thirteen of fifteen dates and keep two pending",
   });
 
   await signedIn(sessions.teacher);
-  await page.goto(`/dashboard/teacher/homeroom/submissions?tab=koreksi-absensi&request_id=${ticketID}`);
+  await page.goto(`/dashboard/teacher/homeroom/submissions?tab=attendance-corrections&request_id=${ticketID}`);
   await expect(page.getByRole("heading", { name: "Koreksi Absensi" })).toBeVisible();
   await expect(page.getByText("Alfa otomatis · belum dikonfirmasi").first()).toBeVisible();
   await page.getByRole("button", { name: "Setujui Cepat" }).click();
@@ -231,7 +231,7 @@ test("Walas can manually approve exactly two of fifteen dates", async ({ page, s
   });
 
   await signedIn(sessions.teacher);
-  await page.goto(`/dashboard/teacher/homeroom/submissions?tab=koreksi-absensi&request_id=${ticketID}`);
+  await page.goto(`/dashboard/teacher/homeroom/submissions?tab=attendance-corrections&request_id=${ticketID}`);
   await expect(page.getByRole("heading", { name: "Koreksi Absensi" })).toBeVisible();
   await expect(page.getByRole("checkbox", { name: /Pilih untuk disetujui/ })).toHaveCount(15);
   await page.getByRole("checkbox", { name: /Pilih untuk disetujui/ }).nth(0).check();
@@ -291,7 +291,7 @@ test("Setujui Cepat can select two approved dates and leave thirteen pending", a
   });
 
   await signedIn(sessions.teacher);
-  await page.goto(`/dashboard/teacher/homeroom/submissions?tab=koreksi-absensi&request_id=${ticketID}`);
+  await page.goto(`/dashboard/teacher/homeroom/submissions?tab=attendance-corrections&request_id=${ticketID}`);
   await expect(page.getByRole("heading", { name: "Koreksi Absensi" })).toBeVisible();
   await page.getByRole("button", { name: "Setujui Cepat" }).click();
   const countField = page.getByLabel("Jumlah tanggal yang disetujui");

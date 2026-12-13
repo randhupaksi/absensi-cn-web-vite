@@ -5,6 +5,7 @@ import { getAccentTone } from "@/lib/ui/accent-tone";
 
 type KpiCardProps = {
   label: string;
+  mobileLabel?: string;
   value: string;
   subtitle?: string;
   icon: LucideIcon;
@@ -13,6 +14,7 @@ type KpiCardProps = {
 
 export function KpiCard({
   label,
+  mobileLabel,
   value,
   icon: Icon,
   accentClass,
@@ -27,7 +29,12 @@ export function KpiCard({
         </div>
         <div className="min-w-0">
           <p className="text-[10px] font-medium uppercase tracking-[0.14em] text-slate-400 dark:text-slate-400 xl:text-xs">
-            {label}
+            {mobileLabel ? (
+              <>
+                <span className="sm:hidden">{mobileLabel}</span>
+                <span className="hidden sm:inline">{label}</span>
+              </>
+            ) : label}
           </p>
           <p className="text-xl font-semibold tracking-tight text-slate-950 dark:text-slate-100 min-[380px]:text-2xl xl:text-[1.75rem]">
             {value}

@@ -8,7 +8,7 @@ import type {
   AttendanceCorrectionComment,
   AttendanceCorrectionTicketDetail,
 } from "@/types/attendance-correction";
-import { LoaderCircle, MessageSquareText } from "lucide-react";
+import { MessageSquareText } from "lucide-react";
 import { useState } from "react";
 
 function formatMessageTime(value: string) {
@@ -26,14 +26,25 @@ export function CorrectionConversation({
   viewer,
   onSend,
   isSending,
+  showHeader = true,
 }: {
   detail: AttendanceCorrectionTicketDetail;
   viewer: "siswa" | "wali_kelas";
   onSend: (body: string) => Promise<void>;
   isSending: boolean;
+  showHeader?: boolean;
 }) {
   const [message, setMessage] = useState("");
-  const pending = detail.ticket.pending_items;
+  const counterpartName = viewer === "siswa"
+    ? detail.ticket.homeroom_teacher_name
+    : detail.ticket.student_name;
+  const connectionDescription = viewer === "siswa"
+    ? counterpartName
+      ? `Terhubung dengan Wali Kelas ${counterpartName}.`
+      : "Terhubung dengan Wali Kelas rombel ini."
+    : counterpartName
+      ? `Terhubung dengan Siswa ${counterpartName}.`
+      : "Terhubung dengan siswa pengaju.";
 
   async function sendMessage() {
     const trimmed = message.trim();
@@ -48,24 +59,26 @@ export function CorrectionConversation({
 
   return (
     <section className="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-950">
-      <header className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 px-4 py-3 dark:border-slate-800 sm:px-5">
-        <div className="flex min-w-0 items-start gap-3">
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
-            <MessageSquareText className="size-5" aria-hidden="true" />
-          </span>
-          <div className="min-w-0">
-            <h3 className="font-semibold text-slate-950 dark:text-white">
-              Percakapan pengajuan
-            </h3>
-            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-              Siswa · Wali kelas · {pending} tanggal masih menunggu
-            </p>
+      {showHeader ? (
+        <header className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 px-4 py-3 dark:border-slate-800 sm:px-5">
+          <div className="flex min-w-0 items-start gap-3">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
+              <MessageSquareText className="size-5" aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
+              <h3 className="font-semibold text-slate-950 dark:text-white">
+                Percakapan pengajuan
+              </h3>
+              <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                {connectionDescription}
+              </p>
+            </div>
           </div>
-        </div>
-        <span className={correctionTicketStatusBadgeClassName(detail.ticket.status)}>
-          {formatCorrectionTicketStatus(detail.ticket.status)}
-        </span>
-      </header>
+          <span className={correctionTicketStatusBadgeClassName(detail.ticket.status)}>
+            {formatCorrectionTicketStatus(detail.ticket.status)}
+          </span>
+        </header>
+      ) : null}
 
       <div
         className="flex max-h-[440px] min-h-[160px] flex-col gap-4 overflow-y-auto bg-slate-50/70 p-4 dark:bg-slate-900/45 sm:p-6"
@@ -108,14 +121,14 @@ export function CorrectionConversation({
           htmlFor="correction-message"
           className="mb-2 block text-xs font-semibold text-slate-700 dark:text-slate-200"
         >
-          Pesan klarifikasi
+          Kirim pesan Anda
         </label>
         <MessageComposer
           value={message}
           onChange={setMessage}
           onSubmit={() => void sendMessage()}
           isSubmitting={isSending}
-          placeholder="Tulis klarifikasi singkat…"
+          placeholder="Tulis pesan di sini…"
           maxLength={500}
           ariaLabel="Pesan klarifikasi"
           submitLabel="Kirim pesan"
@@ -144,8 +157,6 @@ function CorrectionMessage({
       >
         <p className={cn("mb-1 text-xs font-semibold", own ? "text-emerald-50" : "text-slate-500 dark:text-slate-400")}>
           {comment.actor_name || (comment.actor_side === "siswa" ? "Siswa" : "Wali kelas")}
-          <span className="mx-1.5 opacity-60" aria-hidden="true">·</span>
-          {comment.actor_side === "siswa" ? "Siswa" : "Wali kelas"}
         </p>
         <p className="whitespace-pre-wrap">{comment.body}</p>
         <p className={cn("mt-1.5 text-[10px]", own ? "text-emerald-50/80" : "text-slate-400")}>

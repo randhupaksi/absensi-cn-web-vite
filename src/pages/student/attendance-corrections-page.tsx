@@ -1,4 +1,5 @@
 import { Button } from "@/components/ui/button";
+import { PremiumModal } from "@/components/modals/premium-modal";
 import {
   FormField,
   formControlPressClassName,
@@ -8,10 +9,13 @@ import {
 import { RadixSelectField } from "@/components/ui/radix-select";
 import { Textarea } from "@/components/ui/textarea";
 import { EmptyState } from "@/components/ui/empty-state";
+import { ErrorState } from "@/components/ui/error-state";
+import { actionIconButtonClass } from "@/features/admin/management/shared/section-ui";
 import { StudentShell } from "@/features/student/components/shell";
 import {
   CorrectionConversation,
 } from "@/features/attendance-correction/correction-conversation";
+import { useSupportTicketLive } from "@/features/support/hooks/use-support-ticket-live";
 import {
   correctionTicketStatusBadgeClassName,
   formatCorrectionItemState,
@@ -30,10 +34,11 @@ import type {
   AttendanceCorrectionCandidate,
   AttendanceCorrectionPeriod,
   AttendanceCorrectionStatus,
+  AttendanceCorrectionTicketSummary,
   AttendanceCorrectionTicketDetail,
 } from "@/types/attendance-correction";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertCircle, ArrowLeft, CalendarDays, CalendarRange, CalendarX, ClipboardList, FileSearch, LoaderCircle, Send } from "lucide-react";
+import { AlertCircle, ArrowLeft, CalendarDays, CalendarRange, CalendarX, ClipboardList, Eye, FileSearch, LoaderCircle, Send } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
@@ -108,6 +113,7 @@ export function StudentAttendanceCorrectionsPage() {
   const [targetStatus, setTargetStatus] = useState<AttendanceCorrectionStatus | "">("");
   const [hasReviewed, setHasReviewed] = useState(false);
   const [reason, setReason] = useState("");
+  const [viewingTicketID, setViewingTicketID] = useState("");
   const activeTicketId = searchParams.get("ticket") ?? "";
 
   const periodsQuery = useQuery({
@@ -139,10 +145,39 @@ export function StudentAttendanceCorrectionsPage() {
     queryKey: ["student-attendance-correction-requests"],
     queryFn: getStudentAttendanceCorrectionRequests,
   });
+  const activeTickets = (ticketsQuery.data ?? []).filter((ticket) => ticket.pending_items > 0);
+  const latestActiveTicket = activeTickets[0] ?? null;
+  const latestActiveTicketID = latestActiveTicket?.id ?? "";
+  const ticketsReady = ticketsQuery.data !== undefined && !ticketsQuery.isError;
+
+  useEffect(() => {
+    if (activeTicketId || !ticketsReady || !latestActiveTicketID) return;
+    setSearchParams({ ticket: latestActiveTicketID }, { replace: true });
+  }, [activeTicketId, latestActiveTicketID, setSearchParams, ticketsReady]);
+
   const detailQuery = useQuery({
     queryKey: ["student-attendance-correction-request", activeTicketId],
     queryFn: () => getStudentAttendanceCorrectionRequest(activeTicketId),
     enabled: Boolean(activeTicketId),
+    refetchInterval: 10_000,
+    refetchOnWindowFocus: true,
+  });
+  useSupportTicketLive({
+    liveToken: detailQuery.data?.live_token,
+    enabled: Boolean(activeTicketId),
+    scopeKey: activeTicketId,
+    onTicketUpdated: () => {
+      void queryClient.invalidateQueries({ queryKey: ["student-attendance-correction-request", activeTicketId] });
+      void queryClient.invalidateQueries({ queryKey: ["student-attendance-correction-requests"] });
+    },
+    onRenew: () => {
+      void queryClient.invalidateQueries({ queryKey: ["student-attendance-correction-request", activeTicketId] });
+    },
+  });
+  const viewingTicketQuery = useQuery({
+    queryKey: ["student-attendance-correction-request", viewingTicketID],
+    queryFn: () => getStudentAttendanceCorrectionRequest(viewingTicketID),
+    enabled: Boolean(viewingTicketID),
   });
   const createMutation = useMutation({
     mutationFn: createStudentAttendanceCorrectionRequest,
@@ -150,6 +185,12 @@ export function StudentAttendanceCorrectionsPage() {
       toast.success("Pengajuan koreksi terkirim.");
       setSelectedDates([]);
       setReason("");
+      setSelectedMonth("");
+      setCurrentStatusFilter("");
+      setTargetStatus("");
+      setHasReviewed(false);
+      const defaultPeriod = periods.find((period) => period.can_submit) ?? periods[0];
+      setSelectedPeriodKey(defaultPeriod ? periodKey(defaultPeriod) : "");
       setSearchParams({ ticket: detail.ticket.id });
       queryClient.setQueryData(["student-attendance-correction-request", detail.ticket.id], detail);
       await Promise.all([
@@ -157,7 +198,13 @@ export function StudentAttendanceCorrectionsPage() {
         queryClient.invalidateQueries({ queryKey: ["student-attendance-correction-candidates"] }),
       ]);
     },
-    onError: (error: Error) => toast.error(error.message),
+    onError: async (error: Error) => {
+      toast.error(error.message);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["student-attendance-correction-requests"] }),
+        queryClient.invalidateQueries({ queryKey: ["student-attendance-correction-candidates"] }),
+      ]);
+    },
   });
   const commentMutation = useMutation({
     mutationFn: ({ id, body }: { id: string; body: string }) =>
@@ -179,7 +226,7 @@ export function StudentAttendanceCorrectionsPage() {
     ...(selectedPeriod
       ? monthsWithinPeriod(selectedPeriod.period_start, selectedPeriod.period_end)
       : []),
-  ], [selectedPeriod?.period_end, selectedPeriod?.period_start]);
+  ], [selectedPeriod]);
 
   const chosenCandidates = candidates.filter((candidate) => selectedDates.includes(candidate.date));
   const visibleCandidates = candidates.filter((candidate) => {
@@ -188,6 +235,12 @@ export function StudentAttendanceCorrectionsPage() {
       getCandidateFilterStatus(candidate) === currentStatusFilter;
     return matchesMonth && matchesCurrentStatus;
   });
+  const selectableVisibleCandidates = visibleCandidates.filter((candidate) =>
+    candidate.can_submit && !candidate.open_request_id &&
+    (candidate.effective_status !== targetStatus || candidate.is_unconfirmed_alpha),
+  );
+  const allSelectableVisibleDatesSelected = selectableVisibleCandidates.length > 0 &&
+    selectableVisibleCandidates.every((candidate) => selectedDates.includes(candidate.date));
   const visibleCandidateDates = new Set(visibleCandidates.map((candidate) => candidate.date));
   const hiddenSelectionCount = selectedDates.filter((date) => !visibleCandidateDates.has(date)).length;
   const alreadyAtTargetCount = chosenCandidates.filter((candidate) =>
@@ -198,7 +251,7 @@ export function StudentAttendanceCorrectionsPage() {
     return candidate.can_submit && !candidate.open_request_id && !statusAlreadySet;
   }).length;
   const canCreate = Boolean(
-    targetStatus && selectedPeriod?.can_submit && chosenCandidates.length > 0 && reason.trim().length >= 3 &&
+    ticketsReady && activeTickets.length === 0 && targetStatus && selectedPeriod?.can_submit && chosenCandidates.length > 0 && reason.trim().length >= 3 &&
     chosenCandidates.every((candidate) => candidate.can_submit && !candidate.open_request_id &&
       (candidate.effective_status !== targetStatus || candidate.is_unconfirmed_alpha)),
   );
@@ -206,6 +259,13 @@ export function StudentAttendanceCorrectionsPage() {
 
   function toggleDate(date: string) {
     setSelectedDates((current) => current.includes(date) ? current.filter((item) => item !== date) : [...current, date]);
+  }
+
+  function toggleAllVisibleDates(checked: boolean) {
+    const selectableDates = new Set(selectableVisibleCandidates.map((candidate) => candidate.date));
+    setSelectedDates((current) => checked
+      ? [...new Set([...current, ...selectableDates])]
+      : current.filter((date) => !selectableDates.has(date)));
   }
 
   function submitRequest() {
@@ -220,6 +280,39 @@ export function StudentAttendanceCorrectionsPage() {
     });
   }
 
+  function reviewChanges() {
+    if (!canReview || createMutation.isPending) return;
+    if (currentStatusFilter !== "all" && currentStatusFilter === targetStatus) {
+      toast.error("Status saat ini dan status tujuan sama. Pilih status tujuan yang berbeda sebelum meninjau.");
+      return;
+    }
+    setHasReviewed(true);
+  }
+
+  const myRequestsPanel = (
+    <section className="rounded-[1.6rem] border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 dark:!bg-[#101b2a] sm:rounded-[2rem] sm:p-5">
+      <h2 className="font-semibold text-slate-950 dark:text-white">Pengajuan saya</h2>
+      {ticketsQuery.isError ? <ErrorNotice message={ticketsQuery.error.message} onRetry={() => void ticketsQuery.refetch()} /> : ticketsQuery.isLoading ? <LoadingNotice /> : (ticketsQuery.data?.length ?? 0) === 0 ? <EmptyState icon={ClipboardList} compact role="status" title="Belum ada pengajuan" description="Pengajuan koreksi yang kamu kirim akan muncul di sini." className="mt-3 border-dashed dark:!bg-[#101b2a]" /> : (
+        <div className="mt-3 divide-y divide-slate-100 dark:divide-slate-800">
+          {ticketsQuery.data!.map((ticket) => (
+            <div key={ticket.id} className="flex min-h-16 items-center gap-2 py-2">
+              <button type="button" onClick={() => setSearchParams({ ticket: ticket.id })} className={`flex min-w-0 flex-1 items-center justify-between gap-3 rounded-xl px-2 py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${activeTicketId === ticket.id ? "text-emerald-800 dark:text-emerald-200" : "text-slate-800 dark:text-slate-200"}`}>
+                <span className="min-w-0">
+                  <span className="block truncate text-sm font-semibold">{ticket.class_name} · Semester {ticket.semester}</span>
+                  <span className="mt-1 block text-xs text-slate-500">{ticket.approved_items} diterima · {ticket.pending_items} menunggu · {ticket.rejected_items} ditolak</span>
+                </span>
+                <span className={correctionTicketStatusBadgeClassName(ticket.status)}>{formatCorrectionTicketStatus(ticket.status)}</span>
+              </button>
+              <Button type="button" variant="ghost" size="icon" className={`${actionIconButtonClass("emerald")} shrink-0 focus-visible:ring-2 focus-visible:ring-emerald-500`} aria-label={`Lihat detail pengajuan ${ticket.class_name}, semester ${ticket.semester}`} onClick={() => setViewingTicketID(ticket.id)}>
+                <Eye aria-hidden="true" />
+              </Button>
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+
   return (
     <StudentShell>
       {() => (
@@ -232,7 +325,7 @@ export function StudentAttendanceCorrectionsPage() {
               <div>
                 <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-emerald-700 dark:text-emerald-300"><CalendarDays className="size-4" aria-hidden="true" /> Pengajuan koreksi absensi</p>
                 <h1 className="mt-2 text-2xl font-semibold tracking-tight text-slate-950 dark:text-white sm:text-3xl">Koreksi tanggal kehadiran</h1>
-                <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600 dark:text-slate-300">Pilih tanggal yang tercatat keliru atau belum tercatat. Walas akan meninjau setiap tanggal yang diajukan.</p>
+                <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600 dark:text-slate-300">Pilih tanggal yang tercatat keliru atau belum tercatat. Walas akan meninjau setiap tanggal yang diajukan. Pengajuan baru tersedia setelah seluruh tanggal yang menunggu diputuskan.</p>
               </div>
             </div>
           </header>
@@ -245,12 +338,22 @@ export function StudentAttendanceCorrectionsPage() {
             <EmptyState icon={CalendarDays} size="section" title="Belum ada periode yang bisa dipilih" description="Rombel atau riwayat keanggotaan untuk akun ini belum tersedia di sistem." className="dark:!bg-[#101b2a]" />
           ) : (
             <section className="grid min-w-0 gap-5 xl:grid-cols-[minmax(0,1.1fr)_minmax(340px,0.9fr)]">
-              <div className="min-w-0 space-y-5">
-                <section className="space-y-4 rounded-[1.6rem] border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 dark:!bg-[#101b2a] sm:rounded-[2rem] sm:p-5">
+              <div className="contents xl:col-start-1 xl:flex xl:min-w-0 xl:flex-col xl:gap-5">
+                {ticketsQuery.isError ? (
+                  <ErrorNotice message={ticketsQuery.error.message} onRetry={() => void ticketsQuery.refetch()} />
+                ) : !ticketsReady ? (
+                  <LoadingNotice />
+                ) : activeTickets.length > 0 ? (
+                  <div className="order-1 xl:order-none">
+                    <ActiveCorrectionRequestNotice tickets={activeTickets} />
+                  </div>
+                ) : (
+                  <section className="order-1 space-y-4 rounded-[1.6rem] border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 dark:!bg-[#101b2a] sm:rounded-[2rem] sm:p-5 xl:order-none">
                   <div>
                     <h2 className="font-semibold text-slate-950 dark:text-white">Pilih periode dan tanggal</h2>
                     <p className="mt-1 text-sm text-slate-500">Hanya tanggal sebelum hari ini yang dapat dipilih.</p>
                   </div>
+                    <>
                   <div className="grid min-w-0 gap-3 lg:grid-cols-2">
                     <FormField label="Rombel dan semester">
                       <RadixSelectField
@@ -285,7 +388,7 @@ export function StudentAttendanceCorrectionsPage() {
                       />
                     </FormField>
                   </div>
-                  <div className="grid min-w-0 grid-cols-2 gap-3">
+                  <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
                     <FormField label="Status saat ini" hint="Pilih status awal yang ingin diubah.">
                       <RadixSelectField
                         id="correction-current-status-filter"
@@ -327,7 +430,7 @@ export function StudentAttendanceCorrectionsPage() {
                         type="button"
                         variant="success"
                         disabled={!canReview || createMutation.isPending}
-                        onClick={() => setHasReviewed(true)}
+                        onClick={reviewChanges}
                         className="min-h-10 w-full shrink-0 sm:w-auto"
                       >
                         <CalendarRange aria-hidden="true" />
@@ -369,6 +472,18 @@ export function StudentAttendanceCorrectionsPage() {
                               placeholder="Contoh: hadir di sekolah, tetapi ponsel tidak dapat digunakan."
                             />
                           </FormField>
+                          <label htmlFor="select-all-student-correction-dates" className={`inline-flex min-h-8 items-center gap-3 text-sm font-semibold text-slate-800 dark:text-slate-100 ${createMutation.isPending || selectableVisibleCandidates.length === 0 ? "cursor-not-allowed opacity-60" : "cursor-pointer"}`}>
+                            <input
+                              id="select-all-student-correction-dates"
+                              type="checkbox"
+                              checked={allSelectableVisibleDatesSelected}
+                              disabled={createMutation.isPending || selectableVisibleCandidates.length === 0}
+                              onChange={(event) => toggleAllVisibleDates(event.target.checked)}
+                              aria-label="Pilih semua tanggal yang bisa diajukan"
+                              className="size-4 shrink-0 cursor-pointer accent-primary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/30 disabled:cursor-not-allowed"
+                            />
+                            Pilih semua
+                          </label>
                           <div className="space-y-2" role="group" aria-label="Tanggal kandidat koreksi">
                             {visibleCandidates.map((candidate) => {
                               const alreadySame = candidate.effective_status === targetStatus && !candidate.is_unconfirmed_alpha;
@@ -379,7 +494,7 @@ export function StudentAttendanceCorrectionsPage() {
                               return (
                                 <div key={candidate.date} className={`flex min-w-0 flex-col gap-2 rounded-xl border p-3 transition-colors sm:flex-row sm:items-start ${disabled ? "border-slate-200 bg-slate-50/80 opacity-75 dark:border-slate-800 dark:bg-slate-900/50" : checked ? "border-emerald-300 bg-emerald-50/70 dark:border-emerald-800 dark:bg-emerald-950/30" : "border-slate-200 bg-white hover:border-emerald-300 dark:border-slate-800 dark:bg-slate-950"}`}>
                                   <label className={`flex min-w-0 flex-1 items-start gap-3 ${disabled ? "cursor-not-allowed" : "cursor-pointer"}`}>
-                                    <input type="checkbox" checked={checked} disabled={disabled} onChange={() => toggleDate(candidate.date)} className="mt-1 size-4 shrink-0 cursor-pointer accent-emerald-700 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-emerald-500/30 disabled:cursor-not-allowed" aria-label={`Pilih ${formatDate(candidate.date)}`} />
+                                    <input type="checkbox" checked={checked} disabled={disabled} onChange={() => toggleDate(candidate.date)} className="mt-1 size-4 shrink-0 cursor-pointer accent-primary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/30 disabled:cursor-not-allowed" aria-label={`Pilih ${formatDate(candidate.date)}`} />
                                     <span className="min-w-0 flex-1">
                                       <span className="flex flex-wrap items-center justify-between gap-2">
                                         <span className="font-medium text-slate-900 dark:text-slate-100">{formatDate(candidate.date)}</span>
@@ -425,41 +540,75 @@ export function StudentAttendanceCorrectionsPage() {
                       ) : null}
                     </>
                   ) : null}
-                </section>
+                    </>
+                  </section>
+                )}
 
+                {activeTicketId && detailQuery.data ? (
+                  <div className="order-2 xl:order-none">
+                    <CorrectionConversation
+                      detail={detailQuery.data}
+                      viewer="siswa"
+                      onSend={async (body) => {
+                        await commentMutation.mutateAsync({ id: activeTicketId, body });
+                      }}
+                      isSending={commentMutation.isPending}
+                    />
+                  </div>
+                ) : null}
+
+                <div className={`order-4 ${activeTicketId ? "xl:order-none" : "xl:hidden"}`}>
+                  {myRequestsPanel}
+                </div>
               </div>
 
-              <div className="min-w-0 space-y-4">
-                {activeTicketId ? detailQuery.isError ? <ErrorNotice message={detailQuery.error.message} onRetry={() => void detailQuery.refetch()} /> : detailQuery.isLoading ? <LoadingNotice /> : detailQuery.data ? <StudentTicketDetail detail={detailQuery.data} isSending={commentMutation.isPending} onSend={async (body) => { await commentMutation.mutateAsync({ id: activeTicketId, body }); }} /> : null : <EmptyState icon={FileSearch} compact role="status" title="Pilih pengajuan untuk melihat detail" description="Tanggal, hasil tinjauan, dan pesan klarifikasi tampil terpisah dari histori absensi harian." className="border-dashed dark:!bg-[#101b2a]" />}
-                <section className="rounded-[1.6rem] border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 dark:!bg-[#101b2a] sm:rounded-[2rem] sm:p-5">
-                  <h2 className="font-semibold text-slate-950 dark:text-white">Pengajuan saya</h2>
-                  {ticketsQuery.isError ? <ErrorNotice message={ticketsQuery.error.message} onRetry={() => void ticketsQuery.refetch()} /> : ticketsQuery.isLoading ? <LoadingNotice /> : (ticketsQuery.data?.length ?? 0) === 0 ? <EmptyState icon={ClipboardList} compact role="status" title="Belum ada pengajuan" description="Pengajuan koreksi yang kamu kirim akan muncul di sini." className="mt-3 border-dashed dark:!bg-[#101b2a]" /> : (
-                    <div className="mt-3 divide-y divide-slate-100 dark:divide-slate-800">
-                      {ticketsQuery.data!.map((ticket) => (
-                        <button key={ticket.id} type="button" onClick={() => setSearchParams({ ticket: ticket.id })} className={`flex min-h-16 w-full items-center justify-between gap-3 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${activeTicketId === ticket.id ? "text-emerald-800 dark:text-emerald-200" : "text-slate-800 dark:text-slate-200"}`}>
-                          <span className="min-w-0">
-                            <span className="block truncate text-sm font-semibold">{ticket.class_name} · Semester {ticket.semester}</span>
-                            <span className="mt-1 block text-xs text-slate-500">{ticket.approved_items} diterima · {ticket.pending_items} menunggu · {ticket.rejected_items} ditolak</span>
-                          </span>
-                          <span className={correctionTicketStatusBadgeClassName(ticket.status)}>{formatCorrectionTicketStatus(ticket.status)}</span>
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </section>
+              <div className="contents xl:col-start-2 xl:flex xl:min-w-0 xl:flex-col xl:gap-4">
+                <div className={`order-3 xl:order-none ${activeTicketId ? "" : "hidden xl:block"}`}>
+                  {activeTicketId ? detailQuery.isError ? <ErrorNotice message={detailQuery.error.message} onRetry={() => void detailQuery.refetch()} /> : detailQuery.isLoading ? <LoadingNotice /> : detailQuery.data ? <StudentTicketDetail detail={detailQuery.data} /> : null : <EmptyState icon={FileSearch} compact role="status" title="Pilih pengajuan untuk melihat detail" description="Tanggal, hasil tinjauan, dan pesan klarifikasi tampil terpisah dari histori absensi harian." className="border-dashed dark:!bg-[#101b2a]" />}
+                </div>
+                {!activeTicketId ? <div className="hidden xl:block">{myRequestsPanel}</div> : null}
               </div>
             </section>
           )}
+          <PremiumModal
+            open={Boolean(viewingTicketID)}
+            onOpenChange={(open) => !open && setViewingTicketID("")}
+            title="Detail pengajuan koreksi"
+            description="Rincian tanggal, status, dan keputusan pengajuan absensimu."
+            icon={ClipboardList}
+            footerClassName="!bg-transparent px-4 py-3 dark:!bg-transparent sm:px-6 sm:py-4"
+            footer={<div className="flex justify-end"><Button type="button" variant="secondary" className="h-12 min-w-24 rounded-[1.1rem] px-5" onClick={() => setViewingTicketID("")}>Tutup</Button></div>}
+          >
+            {viewingTicketQuery.isError ? (
+              <ErrorState
+                icon={AlertCircle}
+                compact
+                title="Detail pengajuan belum dapat dimuat"
+                description={viewingTicketQuery.error.message}
+                action={<Button type="button" variant="outline" size="sm" onClick={() => void viewingTicketQuery.refetch()} disabled={viewingTicketQuery.isFetching}>Coba lagi</Button>}
+              />
+            ) : viewingTicketQuery.isLoading ? (
+              <LoadingNotice />
+            ) : viewingTicketQuery.data ? (
+              <StudentTicketDetail detail={viewingTicketQuery.data} />
+            ) : null}
+          </PremiumModal>
         </div>
       )}
     </StudentShell>
   );
 }
 
-function StudentTicketDetail({ detail, onSend, isSending }: { detail: AttendanceCorrectionTicketDetail; onSend: (body: string) => Promise<void>; isSending: boolean }) {
+function StudentTicketDetail({ detail }: { detail: AttendanceCorrectionTicketDetail }) {
+  const rejectionReasons = [...new Set(
+    detail.items
+      .filter((item) => item.state === "ditolak")
+      .map((item) => item.decision_note?.trim() ?? "")
+      .filter(Boolean),
+  )];
+
   return (
-    <div className="space-y-4">
-      <section className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-950 dark:!bg-[#101b2a]">
+    <section className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-950 dark:!bg-[#101b2a]">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">{detail.ticket.school_year_name} · Semester {detail.ticket.semester}</p>
@@ -467,13 +616,25 @@ function StudentTicketDetail({ detail, onSend, isSending }: { detail: Attendance
           </div>
           <span className={correctionTicketStatusBadgeClassName(detail.ticket.status)}>{formatCorrectionTicketStatus(detail.ticket.status)}</span>
         </div>
-        <p className="mt-3 text-sm leading-6 text-slate-600 dark:text-slate-300">{detail.ticket.reason}</p>
-        {detail.ticket.source_reference ? <p className="mt-1 text-xs text-slate-500">Rujukan: {detail.ticket.source_reference}</p> : null}
-        <div className="mt-3 grid grid-cols-3 gap-2 text-center text-xs">
-          <CountCell label="Diterima" value={detail.ticket.approved_items} />
-          <CountCell label="Menunggu" value={detail.ticket.pending_items} />
-          <CountCell label="Ditolak" value={detail.ticket.rejected_items} />
+        <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-3 dark:border-slate-700 dark:bg-slate-900/45">
+          <p className="text-sm leading-6 text-slate-700 dark:text-slate-200"><span className="font-semibold text-slate-900 dark:text-slate-100">Penjelasan Anda:</span> {detail.ticket.reason}</p>
         </div>
+        {detail.ticket.source_reference ? <p className="mt-1 text-xs text-slate-500">Rujukan: {detail.ticket.source_reference}</p> : null}
+        <div className="mt-3 grid grid-cols-1 gap-2 text-center text-xs min-[360px]:grid-cols-3">
+          <CountCell label="Diterima" value={detail.ticket.approved_items} tone="success" />
+          <CountCell label="Menunggu" value={detail.ticket.pending_items} tone="warning" />
+          <CountCell label="Ditolak" value={detail.ticket.rejected_items} tone="danger" />
+        </div>
+        {rejectionReasons.length > 0 ? (
+          <div className="mt-3 rounded-xl border border-rose-300/70 bg-rose-50/75 p-3 dark:border-rose-800/70 dark:bg-rose-950/30">
+            <p className="text-xs font-semibold uppercase tracking-wide text-rose-800 dark:text-rose-200">Ringkasan alasan penolakan</p>
+            <div className="mt-1.5 space-y-1.5">
+              {rejectionReasons.map((reason) => (
+                <p key={reason} className="break-words text-sm leading-6 text-rose-900 dark:text-rose-100">{reason}</p>
+              ))}
+            </div>
+          </div>
+        ) : null}
         <div className="mt-4 space-y-2">
           {detail.items.map((item) => (
             <div key={item.id} className="rounded-xl border border-slate-200 p-3 dark:border-slate-800">
@@ -483,18 +644,21 @@ function StudentTicketDetail({ detail, onSend, isSending }: { detail: Attendance
               </div>
               <p className="mt-1 text-xs text-slate-500">Sumber: {formatCorrectionSource(item.source_kind)} · Status awal: {formatCorrectionStatus(item.source_status)} · Hasil koreksi: {formatCorrectionStatus(item.effective_status)}</p>
               <p className="mt-1 text-xs font-medium text-slate-700 dark:text-slate-300">Diajukan: {formatCorrectionStatus(item.requested_status)}</p>
-              {item.decision_note ? <p className="mt-2 rounded-lg bg-rose-50 p-2 text-xs text-rose-800 dark:bg-rose-950/30 dark:text-rose-200">Catatan penolakan: {item.decision_note}</p> : null}
             </div>
           ))}
         </div>
-      </section>
-      <CorrectionConversation detail={detail} viewer="siswa" onSend={onSend} isSending={isSending} />
-    </div>
+    </section>
   );
 }
 
-function CountCell({ label, value }: { label: string; value: number }) {
-  return <div className="rounded-lg bg-slate-50 px-2 py-2 dark:bg-slate-900"><span className="block text-base font-semibold text-slate-900 dark:text-white">{value}</span><span className="text-slate-500">{label}</span></div>;
+function CountCell({ label, value, tone }: { label: string; value: number; tone: "success" | "warning" | "danger" }) {
+  const textTone = {
+    success: "text-emerald-700 dark:text-emerald-300",
+    warning: "text-amber-700 dark:text-amber-300",
+    danger: "text-rose-700 dark:text-rose-300",
+  }[tone];
+
+  return <div className="min-w-0 rounded-lg bg-slate-50 px-1.5 py-2 dark:bg-slate-900 sm:px-2"><span className={`block text-base font-semibold tabular-nums ${textTone}`}>{value}</span><span className={`text-[11px] sm:text-xs ${textTone}`}>{label}</span></div>;
 }
 
 function LoadingNotice() {
@@ -502,7 +666,35 @@ function LoadingNotice() {
 }
 
 function ErrorNotice({ message, onRetry }: { message: string; onRetry: () => void }) {
-  return <div className="flex flex-col items-start gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200" role="alert"><span className="flex items-center gap-2"><AlertCircle className="size-4" aria-hidden="true" /> {message}</span><Button type="button" variant="outline" size="sm" onClick={onRetry}>Coba lagi</Button></div>;
+  return <ErrorState icon={AlertCircle} compact title="Data belum dapat dimuat" description={message} className="dark:!bg-rose-950/25" action={<Button type="button" variant="outline" size="sm" onClick={onRetry}>Coba lagi</Button>} />;
+}
+
+function ActiveCorrectionRequestNotice({ tickets }: { tickets: AttendanceCorrectionTicketSummary[] }) {
+  const pendingDateCount = tickets.reduce((total, ticket) => total + ticket.pending_items, 0);
+  const latestTicket = tickets[0];
+
+  return (
+    <div className="space-y-4 rounded-2xl border border-amber-200 bg-amber-50/70 p-4 dark:border-amber-900/70 dark:bg-amber-950/25" role="status">
+      <div className="flex items-start gap-3">
+        <span className="mt-0.5 inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-200">
+          <ClipboardList className="size-4" aria-hidden="true" />
+        </span>
+        <div className="min-w-0">
+          <h3 className="font-semibold text-slate-950 dark:text-white">Pengajuan masih diproses</h3>
+          <p className="mt-1 text-sm leading-6 text-slate-700 dark:text-slate-300">
+            {tickets.length === 1
+              ? `Pengajuan ini memiliki ${pendingDateCount} tanggal yang masih menunggu keputusan.`
+              : `Ada ${tickets.length} pengajuan yang masih memiliki ${pendingDateCount} tanggal menunggu keputusan.`}
+          </p>
+          {latestTicket ? (
+            <p className="mt-2 text-xs font-medium text-slate-600 dark:text-slate-400">
+              Pengajuan terbaru: {latestTicket.class_name} · {latestTicket.school_year_name} · Semester {latestTicket.semester}
+            </p>
+          ) : null}
+        </div>
+      </div>
+    </div>
+  );
 }
 
 function InlineNotice({ children }: { children: ReactNode }) {

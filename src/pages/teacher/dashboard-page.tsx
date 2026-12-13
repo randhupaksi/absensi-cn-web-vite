@@ -18,6 +18,7 @@ import type {
   StaffRiskStudentRecord,
 } from "@/types/staff";
 import { formatPersonName } from "@/lib/format-person-name";
+import { formatDisplayLabel } from "@/lib/utils";
 import { useQuery } from "@tanstack/react-query";
 import {
   ArrowUpRight,
@@ -710,8 +711,8 @@ function SubmissionCard({
                 <p className="truncate text-sm font-semibold text-slate-900">
                   {item.student_name}
                 </p>
-                <span className="rounded-full bg-sky-100 px-2.5 py-1 text-[11px] font-semibold uppercase text-sky-700">
-                  {item.type}
+                <span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${getSubmissionTypeBadgeClassName(item.type)}`}>
+                  {formatDisplayLabel(item.type)}
                 </span>
               </div>
               <p className="mt-1 text-xs text-slate-500">
@@ -724,6 +725,20 @@ function SubmissionCard({
       <MoreLink href={href} label="Buka pengajuan" />
     </article>
   );
+}
+
+function getSubmissionTypeBadgeClassName(type: string) {
+  const normalizedType = type.trim().toUpperCase();
+  if (normalizedType === "IZIN") {
+    return "bg-sky-100 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300";
+  }
+  if (normalizedType === "SAKIT") {
+    return "bg-violet-100 text-violet-700 dark:bg-violet-950/60 dark:text-violet-300";
+  }
+  if (normalizedType === "ALFA" || normalizedType === "ALPHA") {
+    return "bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300";
+  }
+  return "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300";
 }
 
 function CounselingCard({
