@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { unicodeString } from "@/lib/validations/unicode-string";
 
 const scheduleSchema = z
   .object({
@@ -16,17 +17,19 @@ const scheduleSchema = z
   });
 
 export const subjectSchema = z.object({
-  code: z
-    .string()
-    .trim()
-    .min(1, "Kode mapel wajib diisi")
-    .max(30, "Maksimal 30 karakter"),
-  name: z
-    .string()
-    .trim()
-    .min(1, "Nama mapel wajib diisi")
-    .max(150, "Maksimal 150 karakter"),
-  group: z.string().trim().max(100, "Maksimal 100 karakter"),
+  code: unicodeString({
+    min: 1,
+    max: 30,
+    minMessage: "Kode mapel wajib diisi",
+    maxMessage: "Maksimal 30 karakter",
+  }),
+  name: unicodeString({
+    min: 1,
+    max: 150,
+    minMessage: "Nama mapel wajib diisi",
+    maxMessage: "Maksimal 150 karakter",
+  }),
+  group: unicodeString({ max: 100, maxMessage: "Maksimal 100 karakter" }),
   description: z.string().trim(),
   scope: z.enum(["ALL", "SMP", "SMA", "SMK"]),
   major_ids: z.array(z.string()),
