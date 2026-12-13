@@ -124,6 +124,7 @@ function AdminSupportContent() {
   const liveStatus = useSupportTicketLive({
     liveToken: detailQuery.data?.live_token,
     enabled: Boolean(selectedReference),
+    scopeKey: selectedReference,
     onTicketUpdated: () => {
       void queryClient.invalidateQueries({
         queryKey: supportQueryKeys.adminTicket(selectedReference),

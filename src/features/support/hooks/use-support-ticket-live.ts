@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 type LiveTicketOptions = {
   liveToken?: string;
   enabled?: boolean;
+  scopeKey: string;
   onTicketUpdated: () => void;
   onRenew: () => void;
 };
@@ -34,17 +35,21 @@ function takeFrames(buffer: string): [ParsedEvent[], string] {
 export function useSupportTicketLive({
   liveToken,
   enabled = true,
+  scopeKey,
   onTicketUpdated,
   onRenew,
 }: LiveTicketOptions) {
   const [status, setStatus] = useState<SupportLiveStatus>("offline");
+  const hasLiveToken = Boolean(liveToken);
+  const liveTokenRef = useRef(liveToken);
   const updateRef = useRef(onTicketUpdated);
   const renewRef = useRef(onRenew);
+  liveTokenRef.current = liveToken;
   updateRef.current = onTicketUpdated;
   renewRef.current = onRenew;
 
   useEffect(() => {
-    if (!enabled || !liveToken) {
+    if (!enabled || !liveTokenRef.current) {
       setStatus("offline");
       return;
     }
@@ -69,6 +74,11 @@ export function useSupportTicketLive({
     };
 
     const connect = async () => {
+      const currentLiveToken = liveTokenRef.current;
+      if (!currentLiveToken) {
+        setStatus("offline");
+        return;
+      }
       controller?.abort();
       controller = new AbortController();
       setStatus(retryAttempt === 0 ? "connecting" : "reconnecting");
@@ -79,7 +89,7 @@ export function useSupportTicketLive({
         const response = await fetch(liveEndpoint, {
           method: "GET",
           headers: {
-            Authorization: `Bearer ${liveToken}`,
+            Authorization: `Bearer ${currentLiveToken}`,
             Accept: "text/event-stream",
           },
           credentials: "include",
@@ -149,7 +159,7 @@ export function useSupportTicketLive({
       if (updateFrame !== undefined) window.cancelAnimationFrame(updateFrame);
       controller?.abort();
     };
-  }, [enabled, liveToken]);
+  }, [enabled, hasLiveToken, scopeKey]);
 
   return status;
 }

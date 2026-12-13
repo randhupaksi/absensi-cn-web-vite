@@ -47,8 +47,8 @@ export function SupportNotificationPermissionModal({
     <PremiumModal
       open={open}
       onOpenChange={onOpenChange}
-      title="Dapatkan kabar tiket"
-      description="Aktifkan notifikasi agar pembaruan tiket tetap kamu terima di perangkat kamu"
+      title="Aktifkan Notifikasi Web Absensi"
+      description="Dapatkan kabar saat tiket dukunganmu menerima balasan atau pembaruan."
       icon={BellRing}
       className="[&_[data-modal-scroll-area]]:!py-5 sm:!max-w-[640px] sm:[&_[data-modal-scroll-area]]:!py-6"
       footerClassName="!border-t-0 !bg-transparent dark:!bg-transparent"
@@ -67,11 +67,11 @@ export function SupportNotificationPermissionModal({
       <div className="space-y-4 text-sm leading-6 text-slate-600 dark:text-slate-300">
         <div className="flex gap-3 rounded-xl border border-emerald-300 bg-emerald-100/90 p-3 text-emerald-950 shadow-[inset_0_1px_0_rgba(255,255,255,0.72)] dark:border-emerald-800/70 dark:bg-emerald-950/35 dark:text-slate-300 dark:shadow-none">
           <Smartphone className="mt-0.5 size-5 shrink-0 text-emerald-700 dark:text-emerald-300" />
-          <p>Setelah kamu menekan tombol izin, browser akan menampilkan konfirmasi terakhir. Notifikasi dapat menampilkan potongan pesan; jangan pernah kirim password atau data sensitif melalui chat.</p>
+          <p>Website ini akan mengirim notifikasi untuk memberi tahu perkembangan tiket dukunganmu. Browser akan meminta persetujuanmu sebelum notifikasi diaktifkan.</p>
         </div>
         <div className="flex gap-3 px-1 text-xs text-slate-500 dark:text-slate-400">
           <ShieldCheck className="size-4 shrink-0 text-emerald-600 dark:text-emerald-300" />
-          <p>Kamu dapat menonaktifkannya kapan saja melalui pengaturan browser.</p>
+          <p>Kamu bisa mengubah izin notifikasi kapan saja melalui pengaturan browser.</p>
         </div>
         {notice ? <p className="rounded-xl bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800 dark:bg-amber-950/45 dark:text-amber-200">{notice}</p> : null}
       </div>

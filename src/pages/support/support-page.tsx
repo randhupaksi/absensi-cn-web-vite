@@ -135,6 +135,7 @@ export default function SupportPage() {
   const liveStatus = useSupportTicketLive({
     liveToken: ticketQuery.data?.live_token,
     enabled: Boolean(credentials),
+    scopeKey: credentials?.referenceCode ?? "",
     onTicketUpdated: () => {
       void queryClient.invalidateQueries({
         queryKey: supportQueryKeys.publicTicket(credentials?.referenceCode),
