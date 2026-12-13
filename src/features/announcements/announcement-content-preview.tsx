@@ -1,13 +1,13 @@
 import { Badge } from "@/components/ui/badge";
 import type { AdminAnnouncement, AnnouncementDraftPayload } from "@/types/announcement";
-import { CalendarDays } from "lucide-react";
+import { BadgeCheck, CalendarDays } from "lucide-react";
 
-type AnnouncementPreviewValue = Pick<
+export type AnnouncementPreviewValue = Pick<
   AnnouncementDraftPayload,
   "title" | "body" | "validity_mode" | "starts_at" | "ends_at"
 > & Partial<Pick<AdminAnnouncement, "published_by" | "published_by_name" | "published_at">>;
 
-export function AnnouncementContentPreview({ value }: { value: AnnouncementPreviewValue }) {
+export function AnnouncementContentPreview({ value, showSchedule = true }: { value: AnnouncementPreviewValue; showSchedule?: boolean }) {
   const publishedAt = value.published_at ?? null;
   const publisherName = value.published_by_name?.trim() || (value.published_by || publishedAt ? "Admin" : null);
   const schedule = value.validity_mode === "PERMANENT" || !value.ends_at
@@ -50,22 +50,31 @@ export function AnnouncementContentPreview({ value }: { value: AnnouncementPrevi
         <p className="mb-2 text-xs font-semibold uppercase tracking-[0.1em] text-slate-500 dark:text-slate-400">
           Isi pengumuman
         </p>
-        <p className="whitespace-pre-wrap break-words text-base leading-7 text-slate-700 dark:text-slate-200 sm:text-lg sm:leading-8">
+        <p className="whitespace-pre-wrap break-words text-sm leading-6 text-slate-700 dark:text-slate-200">
           {value.body || "Isi pengumuman akan tampil di sini."}
         </p>
       </section>
 
-      <div className="flex items-start gap-3 border-t border-slate-200 pt-4 dark:border-slate-700">
-        <CalendarDays aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
-        <div className="min-w-0">
-          <p className="text-xs font-semibold uppercase tracking-[0.08em] text-slate-500 dark:text-slate-400">
-            Masa tayang
-          </p>
-          <p className="mt-1 break-words text-sm leading-6 text-slate-600 dark:text-slate-300">
-            {schedule}
+      {showSchedule ? (
+        <div className="flex items-start gap-3 border-t border-slate-200 pt-4 dark:border-slate-700">
+          <CalendarDays aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+          <div className="min-w-0">
+            <p className="text-xs font-semibold uppercase tracking-[0.08em] text-slate-500 dark:text-slate-400">
+              Masa tayang
+            </p>
+            <p className="mt-1 break-words text-sm leading-6 text-slate-600 dark:text-slate-300">
+              {schedule}
+            </p>
+          </div>
+        </div>
+      ) : (
+        <div className="flex items-start gap-2.5 border-t border-slate-200 pt-4 dark:border-slate-700">
+          <BadgeCheck aria-hidden="true" className="mt-1 size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+          <p className="text-sm leading-6 text-slate-600 dark:text-slate-300">
+            Informasi ini merupakan pengumuman resmi dari sekolah. Pengumuman ini telah diverifikasi dan disampaikan melalui website absensi digital Citra Negara.
           </p>
         </div>
-      </div>
+      )}
     </div>
   );
 }

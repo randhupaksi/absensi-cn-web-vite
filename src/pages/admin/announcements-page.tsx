@@ -6,10 +6,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import {
-  PremiumModal,
-  premiumModalActionsClassName,
-} from "@/components/modals/premium-modal";
+import { PremiumModal } from "@/components/modals/premium-modal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -20,13 +17,14 @@ import {
   formSelectTriggerClassName,
 } from "@/components/ui/form-field";
 import { Badge } from "@/components/ui/badge";
-import { AnnouncementContentPreview } from "@/features/announcements/announcement-content-preview";
+import { AnnouncementPopupModal } from "@/features/announcements/announcement-popup-modal";
 import {
   AddButton,
   ModalActions,
   StatCard,
 } from "@/features/admin/management/shared/section-ui";
 import { EmptyState } from "@/components/ui/empty-state";
+import { ErrorState } from "@/components/ui/error-state";
 import { AdminShell } from "@/features/admin/shell/shell";
 import {
   createAdminAnnouncementDraft,
@@ -200,11 +198,9 @@ export function AdminAnnouncementsPage() {
 
               <div className="space-y-3">
                 {announcementsQuery.error ? (
-                  <EmptyState
+                  <ErrorState
                     icon={CircleAlert}
                     size="section"
-                    tone="notice"
-                    role="alert"
                     title="Daftar belum dapat dimuat"
                     description={announcementsQuery.error.message}
                     action={<Button type="button" variant="outline" size="pill" onClick={() => void announcementsQuery.refetch()} disabled={announcementsQuery.isFetching}><RefreshCw className={announcementsQuery.isFetching ? "animate-spin" : ""} /> Coba lagi</Button>}
@@ -281,29 +277,11 @@ export function AdminAnnouncementsPage() {
             }}
           />
 
-          <PremiumModal
+          <AnnouncementPopupModal
             open={Boolean(preview)}
             onOpenChange={(open) => !open && setPreview(null)}
-            title="Pratinjau pengumuman"
-            titleClassName="text-xl sm:text-[1.35rem]"
-            description="Pratinjau tidak menerbitkan pesan dan tidak memakai jatah pop-up."
-            icon={Eye}
-            modal
-            footerClassName="border-t-0 bg-transparent px-4 pb-4 pt-0 dark:bg-transparent sm:px-[1.45rem] sm:pb-[1.55rem]"
-            footer={(
-              <div className={premiumModalActionsClassName}>
-                <Button
-                  variant="outline"
-                  className="h-12 min-w-0 flex-1 rounded-[1.1rem] border-slate-200 px-3 text-sm font-semibold text-slate-600 transition-[background-color,border-color,color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:border-slate-400 hover:bg-slate-200 hover:text-slate-950 hover:shadow-[0_14px_28px_rgba(15,23,42,0.14)] active:translate-y-0 active:scale-[0.96] active:bg-slate-300 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:shadow-none dark:hover:border-slate-500 dark:hover:bg-slate-700 dark:hover:text-white dark:hover:shadow-none dark:active:bg-slate-700 sm:flex-none sm:px-5"
-                  onClick={() => setPreview(null)}
-                >
-                  Tutup
-                </Button>
-              </div>
-            )}
-          >
-            {preview ? <AnnouncementPreview value={preview} /> : null}
-          </PremiumModal>
+            value={preview}
+          />
 
           <PremiumModal
             open={Boolean(pendingAction)}
@@ -598,10 +576,6 @@ function formFromAnnouncement(announcement: AdminAnnouncement | null): FormState
     endsAt: announcement.ends_at ? localWIBInput(new Date(announcement.ends_at)) : localWIBInput(new Date(Date.now() + 7 * 24 * 60 * 60_000)),
     popupLimit: String(announcement.popup_limit),
   };
-}
-
-function AnnouncementPreview({ value }: { value: AnnouncementDraftPayload | AdminAnnouncement }) {
-  return <AnnouncementContentPreview value={value} />;
 }
 
 const ANNOUNCEMENT_HOUR_OPTIONS = Array.from({ length: 24 }, (_, hour) => {

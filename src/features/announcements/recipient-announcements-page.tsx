@@ -2,6 +2,7 @@
 
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { ErrorState } from "@/components/ui/error-state";
 import { StudentShell } from "@/features/student/components/shell";
 import { StaffShell } from "@/features/staff/components/shell";
 import { walasSidebarItems } from "@/features/staff/components/sidebar";
@@ -151,11 +152,11 @@ function AnnouncementList({
   audience: Props["audience"];
 }) {
   if (isLoading) return <StatusPanel title="Memuat pengumuman…" variant="loading" icon={<LoaderCircle className="animate-spin" />} />;
-  if (errorMessage) return <StatusPanel
+  if (errorMessage) return <ErrorState
+    icon={CircleAlert}
+    size="section"
     title="Pengumuman belum dapat dimuat"
     description={errorMessage}
-    variant="error"
-    icon={<CircleAlert />}
     action={<Button variant="outline" size="pill" onClick={onRetry} disabled={isRefreshing}><RefreshCw className={isRefreshing ? "animate-spin" : ""} /> Coba lagi</Button>}
   />;
   if (announcements.length === 0) {
@@ -219,7 +220,7 @@ function AnnouncementDetail({
   onMarkRead: () => void;
 }) {
   if (isLoading) return <StatusPanel title="Memuat detail…" variant="loading" icon={<LoaderCircle className="animate-spin" />} />;
-  if (errorMessage || !announcement) return <StatusPanel title="Pengumuman tidak tersedia" description={errorMessage ?? "Pesan ini mungkin sudah dihentikan atau tidak ditujukan untuk akunmu."} variant="error" icon={<CircleAlert />} />;
+  if (errorMessage || !announcement) return <ErrorState icon={CircleAlert} size="section" title="Pengumuman tidak tersedia" description={errorMessage ?? "Pesan ini mungkin sudah dihentikan atau tidak ditujukan untuk akunmu."} />;
 
   return (
     <article className="space-y-5">
