@@ -10,6 +10,7 @@ import type { PortalType } from "@/lib/validations/login-schema";
 import { RouteLoadingFallback } from "@/components/loading/loading-system";
 import { AppErrorBoundary } from "@/components/errors/app-error-boundary";
 import { LegacyRouteRedirect } from "@/components/router/legacy-route-redirect";
+import { scrollWindowToInstantly } from "@/lib/scroll";
 import {
   lazy,
   Suspense,
@@ -250,17 +251,17 @@ function ScrollToTopOnNavigate() {
   const { pathname, search } = useLocation();
   const routeKey = `${pathname}${search}`;
 
-  useEffect(() => {
-    const scrollToTop = () => {
-      window.scrollTo({ top: 0, left: 0, behavior: "auto" });
-      document.documentElement.scrollTop = 0;
-      document.body.scrollTop = 0;
+  useLayoutEffect(() => {
+    const previousScrollRestoration = window.history.scrollRestoration;
+    window.history.scrollRestoration = "manual";
+
+    return () => {
+      window.history.scrollRestoration = previousScrollRestoration;
     };
+  }, []);
 
-    scrollToTop();
-    const frameId = window.requestAnimationFrame(scrollToTop);
-
-    return () => window.cancelAnimationFrame(frameId);
+  useLayoutEffect(() => {
+    scrollWindowToInstantly(0);
   }, [routeKey]);
 
   return null;

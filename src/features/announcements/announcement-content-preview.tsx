@@ -71,7 +71,7 @@ export function AnnouncementContentPreview({ value, showSchedule = true }: { val
         <div className="flex items-start gap-2.5 border-t border-slate-200 pt-4 dark:border-slate-700">
           <BadgeCheck aria-hidden="true" className="mt-1 size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
           <p className="text-sm leading-6 text-slate-600 dark:text-slate-300">
-            Informasi ini merupakan pengumuman resmi dari sekolah. Pengumuman ini telah diverifikasi dan disampaikan melalui website absensi digital Citra Negara.
+            Informasi ini merupakan pengumuman resmi dari sekolah. Pengumuman ini telah diverifikasi melalui website Absensi Digital Citra Negara.
           </p>
         </div>
       )}

@@ -48,11 +48,11 @@ const roleNavigationPriority: Record<DashboardRole, string[]> = {
     "/dashboard/admin/announcements",
   ],
   siswa: [
-    "/dashboard/student",
     "/dashboard/student/history",
-    "/dashboard/student/profile",
     "/dashboard/student/support",
+    "/dashboard/student",
     "/dashboard/student/announcements",
+    "/dashboard/student/profile",
   ],
   walas: [
     "/dashboard/teacher",
@@ -147,6 +147,7 @@ function getMobileLabel(item: StaffSidebarItem) {
   if (href.endsWith("/homeroom/attendance")) return "Absen Kelas";
   if (href.endsWith("/attendance")) return "Absensi";
   if (href.endsWith("/counseling")) return "Konseling";
+  if (href === "/dashboard/student") return "Dashboard";
   if (
     href === "/dashboard/admin" ||
     href === "/dashboard/student" ||
@@ -158,6 +159,17 @@ function getMobileLabel(item: StaffSidebarItem) {
 }
 
 function selectNavigationItems(role: DashboardRole, items: StaffSidebarItem[]) {
+  if (role === "siswa") {
+    const byPath = new Map(items.map((item) => [normalizePath(item.href), item]));
+    return [
+      byPath.get("/dashboard/student/history"),
+      byPath.get("/dashboard/student/support"),
+      byPath.get("/dashboard/student"),
+      byPath.get("/dashboard/student/announcements"),
+      byPath.get("/dashboard/student/profile"),
+    ].filter((item): item is StaffSidebarItem => Boolean(item));
+  }
+
   if (role === "walas") {
     const teacherItems = selectTeacherPrimaryItems(items);
     if (teacherItems) return teacherItems;

@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { scrollWindowToInstantly } from "@/lib/scroll";
 
 type ScrollLockStyleSnapshot = {
   htmlOverflow: string;
@@ -94,7 +95,7 @@ export function useModalScrollLock(open: boolean) {
       body.style.right = snapshot.bodyRight;
       body.style.width = snapshot.bodyWidth;
       modalScrollLockSnapshot = null;
-      window.scrollTo({ top: modalScrollPosition, left: 0, behavior: "auto" });
+      scrollWindowToInstantly(modalScrollPosition);
     };
   }, [open]);
 }
